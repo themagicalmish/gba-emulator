@@ -1,0 +1,22 @@
+# GBA Emulator
+
+A low-level emulation project targeting the Game Boy Advance hardware.
+
+## System Specifications
+* **CPU:** ARM7TDMI (ARMv4T) @ 16.78 MHz.
+* **Pipeline:** 3-stage (Fetch, Decode, Execute).
+* **Resolution:** 240x160 pixels at 59.727 Hz.
+* **Memory:** * 32 KB IWRAM (32-bit bus).
+    * 256 KB EWRAM (16-bit bus).
+    * 96 KB VRAM (16-bit bus).
+
+## Primary Resources
+* **[GBATEK](https://rust-console.github.io/gbatek-gbaonly/):** The essential hardware technical reference.
+* **[ARM7TDMI Manual](https://developer.arm.com/documentation/ddi0029/latest/):** Official documentation for the CPU instruction set and pipeline behavior.
+* **[Tonc](https://www.coranac.com/tonc/text/toc.htm):** Definitive guide for GBA graphics and video modes.
+* **[Copetti's Architecture Study](https://www.copetti.org/writings/consoles/game-boy-advance/):** High-level overview of system interconnects.
+
+## Documentation Index
+Detailed technical documentation for this repository:
+* `ARCHITECTURE.md`: High-level system topology and component breakdown.
+* `MEMORY_MAP.md`: Reference for the 32-bit address space and wait states.
