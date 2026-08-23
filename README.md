@@ -20,3 +20,21 @@ A low-level emulation project targeting the Game Boy Advance hardware.
 Detailed technical documentation for this repository:
 * `ARCHITECTURE.md`: High-level system topology and component breakdown.
 * `MEMORY_MAP.md`: Reference for the 32-bit address space and wait states.
+
+## Status
+Early scaffolding: memory bus (`src/bus.rs`) and CPU register/mode state
+(`src/cpu.rs`) are in place. ARM/THUMB instruction decode and execution,
+the PPU, APU, DMA, and timers are not implemented yet.
+
+## Building
+Requires a Rust toolchain (`cargo build`, `cargo test`).
+
+```sh
+cargo build
+cargo test
+cargo run -- <bios.bin> <rom.gba>
+```
+
+A BIOS dump is required to run anything and is not included — the GBA BIOS
+is copyrighted and must be sourced/dumped by the user. `.gitignore` excludes
+`*.gba` and `*.bin` so ROMs and BIOS images are never committed.

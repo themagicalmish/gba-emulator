@@ -1,0 +1,5 @@
+/target
+
+# BIOS dumps and ROM images are copyrighted and must not be committed.
+*.gba
+*.bin
