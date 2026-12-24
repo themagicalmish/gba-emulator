@@ -34,8 +34,8 @@ main { flex: 1; min-height: 0; border-block: 1px solid var(--hair); }
 #map { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 #map.dragging { cursor: grabbing; }
 
-footer { padding: 10px 20px 12px; min-height: 110px; }
-@media (max-width: 700px) { footer { min-height: 190px; } }
+footer { padding: 10px 20px 12px; min-height: 146px; }
+@media (max-width: 700px) { footer { min-height: 230px; } }
 footer h2 { font-size: 14px; font-weight: 600; margin: 0; }
 footer p { margin: 2px 0 0; max-width: 120ch; }
 #source { color: var(--muted); font-size: 12px; }
@@ -55,6 +55,7 @@ footer p { margin: 2px 0 0; max-width: 120ch; }
 #map .big { font-size: 32px; fill: var(--c, var(--ink)); }
 #map .num { font-size: 26px; }
 #map .tiny { font-size: 8px; display: none; }
+#map .load { font-size: 6px; }
 #map.near .tiny { display: inline; }
 #map .mbit { fill: var(--md); }
 #map .mid { text-anchor: middle; }
@@ -64,6 +65,7 @@ footer p { margin: 2px 0 0; max-width: 120ch; }
 .grid { stroke: var(--hair); }
 .hit { fill: none; stroke: transparent; pointer-events: stroke; }
 .bg { fill: transparent; }
+.frame { fill: none; pointer-events: none; }
 .box { fill: var(--bg); stroke: var(--c, var(--ink)); stroke-width: var(--thin); }
 .ghost { stroke: var(--hair); fill: none; }
 .typ { stroke: var(--muted); stroke-width: var(--thin); stroke-dasharray: 10 7; }

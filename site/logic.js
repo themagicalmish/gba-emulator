@@ -5,7 +5,7 @@
 const LOGIC = (() => {
 // ------------------------------------------------------------------ geometry
 
-const BOUNDS = { x: -330, y: 4, w: 2680, h: 1384 };  // area shown by "Fit"
+const BOUNDS = { x: -330, y: 4, w: 2850, h: 1500 };  // area shown by "Fit"
 const CW = 140, CH = 28;                       // register cell
 const colX = (b) => 214 + b * 232;
 const rowY = (n) => (n < 8 ? 120 + n * 44 : n < 15 ? 594 + (n - 8) * 44 : 922);
@@ -19,7 +19,7 @@ const M_X = 1846, M_Y = CPSR_Y + CPSR_H + 26;
 const SEL = { x: 40, w: 84, y: 100, b: 954 };
 // Neighbouring blocks, and the route of the ALU's result back over the top.
 const BLOCK = { x: 2050, w: 230 }, LOOP_X = 2320, LOOP_Y = 26;
-const ALU_Y = 880, SHIFT_Y = 1060, MUL_Y = 725, WRITE_Y = 1190;  // middles of the blocks
+const ALU_Y = 880, SHIFT_Y = 1060, MUL_Y = 725, WRITE_Y = 1190, FETCH_Y = 1410;  // middles of the blocks
 const ALU_ROUTE = [[BLOCK.x + BLOCK.w, ALU_Y], [LOOP_X, ALU_Y], [LOOP_X, LOOP_Y], [184, LOOP_Y]];
 const wordY = (n) => rowY(n) - 7;              // select line above each row
 
@@ -98,6 +98,11 @@ function drawBuses() {
       lines(g, [[at, y], [BLOCK.x, y]]);
       head(g, BLOCK.x, y, "r");
       if (y !== Math.min(rail, ...ends) && y !== Math.max(rail, ...ends)) joint(g, at, y);
+    }
+    if (id === "bb") {                         // loaded data and constants join the bus here
+      lines(g, [[BLOCK.x, FETCH_Y - 25], [B_END, FETCH_Y - 25], [B_END, WRITE_Y]]);
+      head(g, B_END, WRITE_Y + 70, "u");
+      joint(g, B_END, WRITE_Y);
     }
     hits(g);
   }
@@ -224,6 +229,10 @@ function drawStatus() {
     head(ext, to, 620, "u");
     label(ext, -140, y - 6, text);
   }
+  const control = CPSR_X + 24.3 * BIT;
+  lines(ext, [[-220, 620], [-220, 1392], [control, 1392], [control, y0 + 2]], "ctl");
+  head(ext, control, y0 + 2, "u");
+  label(ext, -140, 1386, "new I, F, T and mode bits, from control");
 }
 
 // The 16 registers and status registers a program can name, and which physical one each is.
@@ -286,6 +295,23 @@ function drawSurroundings() {
   emptyBlock("xalu", x, ALU_Y - 60, w, 120, ["ALU"]);
   emptyBlock("xshift", x, SHIFT_Y - 45, w, 90, ["Barrel shifter"]);
   emptyBlock("xwrite", x, WRITE_Y - 45, w, 90, ["Write data register"]);
+  emptyBlock("xfetch", x, FETCH_Y - 60, w, 120, ["Instruction pipeline", "Read data register", "Thumb controller"]);
+  // Instructions, along the bottom to the decoder.
+  const instr = part("xfetch", "Instructions to the decoder");
+  lines(instr, [[x, FETCH_Y + 25], [-240, FETCH_Y + 25], [-240, 620]]);
+  head(instr, -240, 620, "u");
+  label(instr, -140, FETCH_Y + 19, "instructions");
+  hits(instr);
+  // The data pins: out of the write data register, and in to the block below it.
+  const data = part("data", "Data pins"), right = x + w, bend = LOOP_X + 40, pinY = 1310;
+  lines(data, [[right, WRITE_Y], [bend, WRITE_Y], [bend, FETCH_Y], [right, FETCH_Y]]);
+  head(data, right, FETCH_Y, "l");
+  lines(data, [[bend, pinY], [bend + 70, pinY]]);
+  joint(data, bend, pinY);
+  head(data, bend + 70, pinY, "r");
+  head(data, bend + 8, pinY, "l");
+  label(data, bend + 78, pinY + 5, "D[31:0]");
+  hits(data);
   emptyBlock("xctl", -310, 380, 250, 240, ["Instruction decoder", "and control"]);
   // The shifter's result goes on to the ALU.
   lines(root, [[x + w / 2, SHIFT_Y - 45], [x + w / 2, ALU_Y + 60]]);

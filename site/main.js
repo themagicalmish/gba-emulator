@@ -29,7 +29,7 @@ function render() {
   document.getElementById("text").textContent = text;
   const src = document.getElementById("source");
   src.replaceChildren();
-  for (const piece of source.split(/(TRM|GBATEK|ARM1 die|Furber slides?)/)) {
+  for (const piece of source.split(/(TRM|GBATEK|ARM1 (?:die|bank|address bus)|ARM6 model|ARM cell slides|Furber slides?)/)) {
     const link = LINKS[piece === "Furber slide" ? "Furber slides" : piece];
     if (!link) { src.append(piece); continue; }
     const a = document.createElement("a");
