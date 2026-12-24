@@ -138,11 +138,11 @@ const fill = (g, d, cls) => el("path", { d, class: `f ${cls}` }, g);
 const part = (id, name, parent = layer) => el("g", { "data-id": id, tabindex: 0, role: "button", "aria-label": name }, parent);
 const hit = (g, d, width = 7) => el("path", { d, class: "hit", "stroke-width": width }, g);
 // Another part of the CPU, left empty until its section is written.
-function emptyBlock(id, x, y, w, h, names, size = "") {
+function emptyBlock(id, x, y, w, h, names, size = "", textHeight = h) {
   const g = part(id, INFO[id][0]);
   g.classList.add("empty");
   el("rect", { x, y, width: w, height: h, rx: 6, class: "box" }, g);
   const rows = [...names, "not covered yet"], step = size ? 38 : 24;
-  rows.forEach((text, i) => el("text", { x: x + w / 2, y: y + h / 2 + (i - (rows.length - 1) / 2) * step + step / 3,
+  rows.forEach((text, i) => el("text", { x: x + w / 2, y: y + textHeight / 2 + (i - (rows.length - 1) / 2) * step + step / 3,
     class: `mid ${i < names.length ? "blockname" : "blocknote"} ${size}` }, g, text));
 }
