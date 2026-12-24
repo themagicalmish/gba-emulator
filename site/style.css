@@ -1,11 +1,13 @@
 :root {
-  --bg: #fff; --ink: #1a1a1a; --muted: #6b6b6b; --wire: #a3a3a3; --hair: #dedede;
+  --bg: #fff; --ink: #1a1a1a; --muted: #6b6b6b; --wire: #a3a3a3; --hair: #dedede; --faint: #d6d6d6; --hover: #f5f5f5;
   --accent: #0b62d6; --tint: #e6effc;
+  --wr: #c2410c; --ra: #0b62d6; --rb: #0f7b4f; --pc: #9a6700; --md: #8b2fc9;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #121212; --ink: #ededed; --muted: #a0a0a0; --wire: #6a6a6a; --hair: #333;
+    --bg: #121212; --ink: #ededed; --muted: #a0a0a0; --wire: #6a6a6a; --hair: #333; --faint: #383838; --hover: #1b1b1b;
     --accent: #78b0ff; --tint: #1b2c45;
+    --wr: #ff9360; --ra: #78b0ff; --rb: #5fd39c; --pc: #e3b341; --md: #cf94ff;
   }
 }
 * { box-sizing: border-box; }
@@ -17,7 +19,7 @@ body {
 }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 12px 20px; }
 h1 { font-size: 14px; font-weight: 600; margin: 0; }
-#modes { display: flex; flex-wrap: wrap; gap: 2px; }
+#modes, #paths { display: flex; flex-wrap: wrap; gap: 2px; }
 #zoom { margin-left: auto; display: flex; gap: 2px; }
 button {
   font: inherit; color: var(--muted); background: none; border: 0; border-radius: 5px;
@@ -39,33 +41,49 @@ footer p { margin: 2px 0 0; max-width: 120ch; }
 #source { color: var(--muted); font-size: 12px; }
 #source a { color: inherit; }
 
-/* Circuit */
-#map text { fill: var(--ink); font-size: 16px; }
-#map .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-#map .small { font-size: 14.5px; fill: var(--muted); }
-#map .title { font-size: 18px; font-weight: 600; }
+#paths button::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--c); }
+
+/* Circuit. --c is the colour of a signal path. */
+.st { --c: var(--ink); } .plain { --c: var(--muted); }
+.wr { --c: var(--wr); } .ra { --c: var(--ra); } .rb { --c: var(--rb); } .pc { --c: var(--pc); } .md { --c: var(--md); }
+#map text { fill: var(--muted); font-size: 24px; }
+#map .group { font-size: 34px; fill: var(--ink); }
+#map .name { font: 34px ui-monospace, "SF Mono", Menlo, Consolas, monospace; fill: var(--ink); }
+#map .bankname { font-size: 27px; }
+#map .big { font-size: 32px; fill: var(--c, var(--ink)); }
+#map .num { font-size: 26px; }
+#map .tiny { font-size: 8px; display: none; }
+#map.near .tiny { display: inline; }
+#map .mbit { fill: var(--md); }
 #map .mid { text-anchor: middle; }
 #map .end { text-anchor: end; }
-.w { fill: none; stroke: var(--wire); stroke-width: 1.4; }
-.thin { stroke-width: 1; }
-.ctl { stroke-dasharray: 4 3; stroke-width: 1; }
-.dot { fill: var(--wire); }
-.head { fill: var(--wire); }
-.hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; }
-.box { fill: var(--bg); stroke: var(--ink); stroke-width: 1.2; }
-.ghost { fill: var(--bg); stroke: var(--wire); stroke-dasharray: 3 3; }
-.tick { stroke: var(--hair); stroke-width: 1; }
-.tag { fill: var(--bg); stroke: none; }
+.w { fill: none; stroke: var(--c); stroke-width: var(--thin); }
+.f { fill: var(--c); }
+.grid { stroke: var(--hair); }
+.hit { fill: none; stroke: transparent; pointer-events: stroke; }
+.bg { fill: transparent; }
+.box { fill: var(--bg); stroke: var(--c, var(--ink)); stroke-width: var(--thin); }
+.ghost { stroke: var(--hair); }
+.pair, .names, #map.close .sym { display: none; }
+#map.close :is(.pair, .names) { display: inline; }
+#map .names text { font-size: 3px; fill: var(--c); pointer-events: none; }
 [data-id] { cursor: pointer; }
-[data-id]:hover .box, [data-id]:focus-visible .box { stroke: var(--accent); }
-[data-id]:focus-visible .box { stroke-width: 2.5; }
-[data-id]:hover > .w, [data-id]:focus-visible > .w { stroke: var(--accent); }
-.off { opacity: .28; }
-.on .box { fill: var(--tint); stroke: var(--accent); }
-.on > .w, .path { stroke: var(--accent); }
-.on > .w { stroke-width: 2; }
-.on > .dot, .on > .head { fill: var(--accent); }
-#map .on > text, #map .live text { fill: var(--accent); }
-.path { fill: none; stroke-width: 2; pointer-events: none; }
-.path.ctl { stroke-width: 1.5; }
-.pathdot { fill: var(--accent); pointer-events: none; }
+.reg:hover > .bg { fill: var(--hover); }
+.on > .bg, .on > .box { fill: var(--tint); }
+.on > .en, .live { stroke-width: calc(var(--thin) * 2.2); }
+[data-id]:focus-visible > .bg, [data-id]:focus-visible > .box { stroke: var(--accent); stroke-width: 6; }
+
+/* Registers the current mode cannot reach */
+.off .w, .off .f { --c: var(--faint); }
+#map .off text { fill: var(--faint); }
+.off .box { stroke: var(--faint); }
+
+/* One signal path picked out */
+#map:not([data-focus=""]) :is(.w, .f) { --c: var(--faint); }
+#map[data-focus="st"] .st { --c: var(--ink); }
+#map[data-focus="wr"] .wr { --c: var(--wr); }
+#map[data-focus="ra"] .ra { --c: var(--ra); }
+#map[data-focus="rb"] .rb { --c: var(--rb); }
+#map[data-focus="pc"] .pc { --c: var(--pc); }
+#map[data-focus="md"] .md { --c: var(--md); }
+#map:not([data-focus=""]) .off :is(.w, .f) { --c: var(--faint); }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ARM7TDMI registers</title>
-<meta name="description" content="A zoomable map of the ARM7TDMI register bank: all 37 registers and the buses that connect them.">
+<meta name="description" content="The ARM7TDMI register bank as a circuit: every bit of every register, zoomable down to the transistors.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
@@ -13,10 +13,12 @@
 <header>
   <h1>ARM7TDMI registers</h1>
   <div id="modes" role="group" aria-label="CPU mode"></div>
+  <div id="paths" role="group" aria-label="Highlight"></div>
   <div id="zoom" role="group" aria-label="Zoom">
     <button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
     <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
     <button type="button" data-zoom="fit">Fit</button>
+    <button type="button" data-zoom="cell">One bit</button>
   </div>
 </header>
 <main>
