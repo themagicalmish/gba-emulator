@@ -10,7 +10,8 @@
 //   "ARM1 die": Ken Shirriff's reverse engineering of the ARM1, which has the same cell.
 //   GBATEK.
 // ARM has not published the ARM7TDMI's own cell, so the cells here are the ARM1/ARM2 one.
-// The decoders are a logical model, and the order of the columns is a guess.
+// The precharge, mode decoder, address register, incrementer, CPSR and SPSRs are typical
+// circuits that do the documented job, not ARM's. The decoders are a logical model, and the order of the columns is a guess.
 "use strict";
 
 const LINKS = {
@@ -74,17 +75,17 @@ function describeRegister({ n, b }) {
 
 const CELL_SOURCE = "Furber slides 34 and 35, ARM1 die. ARM has not published the ARM7TDMI's own cell";
 const INFO = {
-  st: ["Storage", "Two inverters in a loop hold one bit: each one's output keeps the other in place. The upper one is weak, so a write can overpower it. Zoom in to see the transistors inside. There are 992 of these loops, 32 for each of the 31 registers.", CELL_SOURCE],
+  st: ["Storage", "Two inverters in a loop hold one bit: each one's output keeps the other in place. The upper one is weak, so a write can overpower it. Zoom in to see the transistors inside. The register bank has 992 of these loops, 32 for each of its 31 registers. The address register and status registers are drawn with loops too, but those are stand-ins.", CELL_SOURCE],
   alu: ["Write: the ALU bus", "One wire per bit, running past every register. A write line switches on one column's 32 write transistors, and those cells take the value on the bus. The bus also feeds the address register, for loads, stores and branches.", `TRM Figure 1-3, ${CELL_SOURCE}`],
   a: ["Read: the A bus", "Carries the first register an instruction reads to the ALU or multiplier. The wires are charged high first, then each cell in the chosen column either pulls its wire low or leaves it. Cells are read from the inverted side of the loop, so the wire carries the opposite of the stored bit.", `TRM Figure 1-3, ${CELL_SOURCE}`],
   bb: ["Read: the B bus", "Carries the second register an instruction reads to the barrel shifter, multiplier or write data register. It has its own transistor in every cell, which is why two registers can be read at once.", `TRM Figure 1-3, ${CELL_SOURCE}`],
   pc: ["PC path", "r15 has two more transistors per bit than the others. One puts the PC on the PC bus, to the address register. The other takes the next address from the incrementer bus. So the PC can move on while the ALU bus is busy with something else.", "TRM Figure 1-3, Furber slide 35. How the two extra transistors attach to the cell is inferred"],
-  addr: ["Address register", "Holds the address on the CPU's address pins. It is separate from r15 because loads and stores need to put a data address there. Outside the register bank.", "TRM Figure 1-3"],
-  incr: ["Address incrementer", "Works out the next address: 4 bytes on in ARM state, 2 in THUMB state. Its internal logic is not drawn. Outside the register bank.", "TRM Figure 1-3"],
+  addr: ["Address register", "Holds the address on the CPU's address pins. Three transistors per bit choose what to load: the ALU bus, the PC or the next address. It is separate from r15 because loads and stores need to put a data address there.", "TRM Figure 1-3 for the connections. The circuit is a typical one, not ARM's"],
+  incr: ["Address incrementer", "Works out the next address: 4 bytes on in ARM state, 2 in THUMB state. Each bit flips if a carry arrives from below, and passes the carry on if it was already 1. The +2 enters at bit 1 and the +4 at bit 2.", "TRM Figure 1-3 for the connections. The circuit is a typical one, not ARM's, and a real one may use a faster carry"],
   sel: ["Decoders", "Each column has three AND gates: write, read A and read B. A gate's inputs connect to the four bits of a register number, or to their opposites, so it only switches on for its own number. Banked registers also need the right mode.", "Furber slide 35 for the position. The gates are a logical model"],
-  bank: ["Mode", "The five mode bits in the CPSR are decoded into one line per bank, and the banked columns need theirs to be on. This is why r13 can mean six different columns. Change the mode at the top to see which columns can be reached.", "TRM 2.6.1, 2.7.2. The wiring is a logical model"],
-  pre: ["Precharge", "Charges every A and B bus wire high before a read, so a cell only ever has to pull a wire low.", "Furber slides"],
-  copy: ["Saving the CPSR", "On an exception the CPU copies the CPSR into the new mode's SPSR. Returning from the exception copies it back. The lines show what is copied, not the real wiring, which ARM has not published. MRS and MSR are not drawn for the same reason.", "TRM 2.8.2, 2.8.3"],
+  bank: ["Mode", "The five mode bits in the CPSR are decoded into one line per bank, and the banked columns need theirs to be on. This is why r13 can mean six different columns. Change the mode at the top to see which columns can be reached.", "TRM 2.6.1, 2.7.2. The gates are typical ones, not ARM's"],
+  pre: ["Precharge", "Charges every A and B bus wire high before a read, so a cell only ever has to pull a wire low. One transistor per wire connects it to power, marked +.", "Furber slides. The circuit is a typical one, not ARM's"],
+  copy: ["Saving the CPSR", "On an exception the CPU copies the CPSR into the new mode's SPSR. Returning from the exception copies it back. ARM has not published this wiring, so MRS and MSR, which move status registers to and from general registers, are not drawn.", "TRM 2.8.2, 2.8.3. The circuit is a typical one, not ARM's"],
   N: ["CPSR bit 31: N", "Negative. A copy of the top bit of the result.", "TRM 2.7.1, GBATEK"],
   Z: ["CPSR bit 30: Z", "Zero. Set when the result was 0.", "TRM 2.7.1, GBATEK"],
   C: ["CPSR bit 29: C", "Carry. For additions, 1 means a carry out. For subtractions and compares, 1 means no borrow. For shifts, the last bit shifted out.", "TRM 2.7.1, GBATEK"],

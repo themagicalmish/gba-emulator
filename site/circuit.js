@@ -1,5 +1,6 @@
 // The circuit view: every bit of every register, down to the transistors.
 // Laid out like the real bank: registers are columns, bits are rows. Sources are in data.js.
+// Parts in dashed outlines are typical circuits that do the same job. ARM has not published its own.
 "use strict";
 
 const CIRCUIT = (() => {
@@ -26,10 +27,13 @@ const BANDS = [                                // the three decoders, top to bot
 const TOP = 780, BOTTOM = TOP + 32 * RH;
 const rowY = (bit) => TOP + (31 - bit) * RH;
 const ALU = 8, ABUS = 16, BBUS = 24, INC = 34, NODE = 53;  // heights inside a cell
-const ADDR_X = -420, INCR_X = -240, OUT_X = END + 200;
-const PSR_X = END + 580, PSR_W = 96;
-const psrX = (b) => PSR_X + b * PSR_W + (b ? 30 : 0);
-const BOUNDS = { x: -500, y: 0, w: psrX(5) + PSR_W + 40 + 500, h: BOTTOM + 100 };
+const OUT_X = END + 200;
+const ADDR = { x: -570, w: 190, node: -490 };  // address register
+const INCR = { x: -326, w: 180 };              // incrementer
+const PSR_X = END + 700, CPSR_W = 210, PSR_W = 130;
+const psrX = (b) => PSR_X + (b ? CPSR_W + 20 + (b - 1) * PSR_W : 0);
+const SAVE = 10, RESTORE = 20;                 // heights of the wires between the CPSR and SPSRs
+const BOUNDS = { x: -760, y: 0, w: psrX(5) + PSR_W + 40 + 760, h: BOTTOM + 110 };
 const BITS = range(0, 31);
 const BIT_NAMES = { 31: "N", 30: "Z", 29: "C", 28: "V", 7: "I", 6: "F", 5: "T" };
 const FIELD = (bit) => BIT_NAMES[bit] || (bit < 5 ? "M" : "R");
@@ -43,8 +47,9 @@ const bankLine = ({ n, b }) => (b ? b + 1 : n === 13 || n === 14 ? 0 : n >= 8 &&
 // ------------------------------------------------------------------- drawing
 
 // A pass transistor: `ctl` is the x of its enable line, `c` the x of its channel.
-function transistor(ctl, c, y0, y1, y) {
-  return line([ctl, y], [c - 7, y]) + line([c - 7, y - 5], [c - 7, y + 5])
+// With `low`, it is the kind that switches on when the line is low, drawn with a circle.
+function transistor(ctl, c, y0, y1, y, low = false) {
+  return line([ctl, y], [c - (low ? 9.4 : 7), y]) + (low ? dot(c - 8.2, y, 1.2) : "") + line([c - 7, y - 5], [c - 7, y + 5])
     + line([c, y0], [c, y - 5], [c - 4, y - 5], [c - 4, y + 5], [c, y + 5], [c, y1]);
 }
 // An inverter as its two transistors: one to power, one to ground. `s` is 1 facing right, -1 facing left.
@@ -57,6 +62,29 @@ function inverterPair(x, y, s) {
     + line([c - 3, y - 8], [c + 3, y - 8]) + line([c - 3, y + 7.4], [c + 3, y + 7.4]) + line([c - 1.6, y + 8.4], [c + 1.6, y + 8.4])
     + line([c, y], [out, y]);
 }
+
+// A storage loop: written at x, read (inverted) 30 further on. `s` is the direction it faces.
+function latch(x, q, up, s = 1) {
+  return {
+    loop: line([x, q], [x + 6 * s, q]) + line([x + 24 * s, q], [x + 30 * s, q])
+      + line([x, q], [x, up], [x + 6 * s, up]) + line([x + 30 * s, q], [x + 30 * s, up], [x + 24 * s, up]),
+    tri: triangle(x + 6 * s, q, s) + triangle(x + 24 * s, up, -s, 5),
+    pair: inverterPair(x + 6 * s, q, s) + inverterPair(x + 24 * s, up, -s),
+    dots: dot(x, q) + dot(x + 30 * s, q),
+  };
+}
+// An inverter symbol, 18 long.
+const triangle = (x, y, s, h = 7) => `M${x} ${y - h}L${x + 14 * s} ${y}L${x} ${y + h}Z` + dot(x + 16 * s, y);
+// Inverters are drawn twice: as symbols, and as transistors for when the view is zoomed in.
+function inverters(g, tri, pair, cls) {
+  wire(g, tri, `${cls} sym`);
+  wire(g, pair, `${cls} pair`);
+}
+// Gate symbols pointing right, 20 long and centred on y. Inputs sit 3 above and below.
+const andGate = (x, y) => `M${x} ${y - 6}H${x + 14}A6 6 0 0 1 ${x + 14} ${y + 6}H${x}Z`;
+const orGate = (x, y) => `M${x - 2} ${y - 6}Q${x + 14} ${y - 7} ${x + 20} ${y}Q${x + 14} ${y + 7} ${x - 2} ${y + 6}Q${x + 3} ${y} ${x - 2} ${y - 6}Z`;
+const xorGate = (x, y) => orGate(x, y) + `M${x - 5} ${y - 6}Q${x} ${y} ${x - 5} ${y + 6}`;
+const outline = (g, x, y, w, h) => el("rect", { x, y, width: w, height: h, rx: 6, class: "bg typ" }, g);
 
 // Every register: 32 cells, its three enable lines, and its three decoder gates.
 function drawColumn(r) {
@@ -146,29 +174,69 @@ function drawGroups() {
   span(7, 0, "Low registers");
 }
 
+// One AND gate per mode, in the order usr, sys, fiq, svc, abt, irq, und.
+const modeX = (j) => PSR_X + 70 + j * 74;
+// Where each mode line meets its gate. User and System share a line, and "not FIQ" comes from FIQ.
+const lineEnd = (i) => (i === 0 ? modeX(0.5) : i === 1 ? modeX(2) - 24 : modeX(i));
+
+function drawModeDecoder(g) {
+  const gateY = 440, bitY = (bit) => 474 + (4 - bit) * 28;
+  outline(g, PSR_X - 4, 268, 606, 380);
+  let bits = "", dots = "", tri = "", pair = "";
+  for (let bit = 0; bit < 5; bit++) {
+    // Up from the CPSR, then across, with an inverted copy underneath.
+    const x = PSR_X - 16 - bit * 8, y = bitY(bit), end = modeX(6) + 30;
+    const d = line([PSR_X, rowY(bit) + 61.5], [x, rowY(bit) + 61.5], [x, y], [end, y]);
+    bits += d + line([PSR_X + 6, y], [PSR_X + 6, y + 14], [PSR_X + 10, y + 14]) + line([PSR_X + 28, y + 14], [end, y + 14]);
+    dots += dot(PSR_X + 6, y);
+    tri += triangle(PSR_X + 10, y + 14, 1, 5);
+    pair += inverterPair(PSR_X + 10, y + 14, 1);
+    hit(g, d);
+    label(g, end + 4, y + 3, `bit ${bit}`, "tiny");
+    label(g, end + 4, y + 17, `not bit ${bit}`, "tiny");
+  }
+  wire(g, bits, "md");
+  inverters(g, tri, pair, "md");
+  fill(g, dots, "md");
+  MODES.forEach(({ id, bits: code }, j) => {
+    const x = modeX(j);
+    let d = `M${x - 16} ${gateY}H${x + 16}V${gateY - 10}A16 16 0 0 0 ${x - 16} ${gateY - 10}Z`, taps = "";
+    [...code].forEach((value, i) => {
+      const y = bitY(4 - i) + (value === "1" ? 0 : 14), ix = x - 12 + i * 6;
+      d += line([ix, gateY], [ix, y]);
+      taps += dot(ix, y);
+    });
+    wire(g, d, "md");
+    fill(g, taps, "md").dataset.code = id;
+    label(g, x + 20, gateY - 8, id, "tiny");
+    if (j > 1) wire(g, line([x, gateY - 26], [x, MODE_Y + j * MODE_STEP]), "md").dataset.line = j;
+  });
+  // User OR System.
+  const u = modeX(0), v = modeX(1), m = modeX(0.5), or = 350;
+  wire(g, line([u, gateY - 26], [u, 380], [m - 6, 380], [m - 6, or + 3]) + line([v, gateY - 26], [v, 390], [m + 6, 390], [m + 6, or + 3])
+    + `M${m - 14} ${or + 6}Q${m} ${or - 2} ${m + 14} ${or + 6}Q${m + 14} ${or - 14} ${m} ${or - 24}Q${m - 14} ${or - 14} ${m - 14} ${or + 6}Z`, "md");
+  wire(g, line([m, or - 24], [m, MODE_Y]), "md").dataset.line = 0;
+  // Not FIQ.
+  const f = modeX(2), n = f - 24;
+  wire(g, line([f, 380], [n, 380], [n, 350]) + `M${n - 7} 350H${n + 7}L${n} 336Z` + dot(n, 334), "md");
+  wire(g, line([n, 332], [n, MODE_Y + MODE_STEP]), "md").dataset.line = 1;
+  fill(g, dot(f, 380), "md");
+  label(g, PSR_X + 280, 632, "Mode decoder", "big mid");
+}
+
 function drawDecoderLines() {
   const mode = part("bank", "Mode");
   BANK_LINES.forEach(([name], i) => {
     const y = MODE_Y + i * MODE_STEP;
     // Stop at the last column that listens.
     const x0 = Math.min(...COLS.filter((r) => bankLine(r) === i).map((r) => r.x)) + 46;
-    const d = line([x0, y], [PSR_X + 60, y]);
+    const d = line([x0, y], [lineEnd(i), y]);
     wire(mode, d, "md bus").dataset.line = i;
     hit(mode, d, 13);
-    label(mode, PSR_X + 48, y - 2, name, "tiny end");
+    label(mode, PSR_X - 60, y - 2, name, "tiny end");
   });
   label(mode, END + 30, MODE_Y - 14, "Mode lines", "big");
-  // Mode bits, from the bottom of the CPSR up to the mode decoder.
-  const boxY = MODE_Y - 24, boxH = 7 * MODE_STEP + 34;
-  for (let bit = 0; bit < 5; bit++) {
-    const x = PSR_X - 16 - bit * 8, y = rowY(bit) + RH / 2, up = boxY + boxH + 24 + bit * 8;
-    const d = line([PSR_X, y], [x, y], [x, up], [PSR_X + 90 + bit * 24, up], [PSR_X + 90 + bit * 24, boxY + boxH]);
-    wire(mode, d, "md");
-    fill(mode, arrow(PSR_X + 90 + bit * 24, boxY + boxH, "u"), "md");
-    hit(mode, d);
-  }
-  el("rect", { x: PSR_X + 60, y: boxY, width: 330, height: boxH, class: "box md" }, mode);
-  label(mode, PSR_X + 225, boxY + boxH / 2 + 11, "Mode decoder", "big mid");
+  drawModeDecoder(mode);
 
   const sel = part("sel", "Decoders");
   for (const { cls, y, name } of BANDS) {
@@ -190,8 +258,8 @@ function drawBuses() {
   const bus = (g, f, cls) => rows(f).forEach((d) => { wire(g, d, `${cls} bus`); hit(g, d); });
 
   const alu = part("alu", "ALU bus");
-  bus(alu, (y) => line([OUT_X, y + ALU], [ADDR_X + 90, y + ALU]), "wr");
-  fill(alu, BITS.map((b) => arrow(ADDR_X + 90, rowY(b) + ALU, "l") + arrow(END + 110, rowY(b) + ALU, "l")).join(""), "wr");
+  bus(alu, (y) => line([OUT_X, y + ALU], [ADDR.node + 90, y + ALU]), "wr");
+  fill(alu, BITS.map((b) => arrow(END + 110, rowY(b) + ALU, "l")).join(""), "wr");
   const a = part("a", "A bus"), b = part("bb", "B bus");
   bus(a, (y) => line([pcx + 91, y + ABUS], [OUT_X, y + ABUS]), "ra");
   fill(a, BITS.map((i) => arrow(OUT_X, rowY(i) + ABUS, "r")).join(""), "ra");
@@ -209,79 +277,168 @@ function drawBuses() {
   label(b, END + 40, TOP - 34, "B bus, to shifter", "big rb");
 
   const pre = part("pre", "Precharge");
-  el("rect", { x: END + 32, y: TOP + 4, width: 52, height: 32 * RH - 8, class: "bg" }, pre);
-  wire(pre, BITS.map((i) => {
-    const y = rowY(i);
-    return line([END + 46, y + ABUS], [END + 46, y + 36]) + line([END + 66, y + BBUS], [END + 66, y + 36]) + `M${END + 38} ${y + 36}h38v18h-38Z`;
-  }).join(""), "plain");
-  fill(pre, BITS.map((i) => dot(END + 46, rowY(i) + ABUS) + dot(END + 66, rowY(i) + BBUS)).join(""), "plain");
-  for (const i of BITS) label(pre, END + 57, rowY(i) + 48, "charge", "tiny mid");
+  // A transistor from each wire to power. The circle means it switches on when its control line is low.
+  outline(pre, END + 28, TOP - 18, 58, 32 * RH + 24);
+  const pull = (ctl, c, y0, y) => transistor(ctl, c, y0, y + 54, y + 42, true) + line([c - 5, y + 54], [c + 5, y + 54]);
+  for (const [ctl, c, bus, cls] of [[END + 36, END + 51, ABUS, "ra"], [END + 60, END + 75, BBUS, "rb"]]) {
+    wire(pre, BITS.map((i) => pull(ctl, c, rowY(i) + bus, rowY(i))).join("") + line([ctl, TOP - 10], [ctl, BOTTOM - 22]), cls);
+    fill(pre, BITS.map((i) => dot(c, rowY(i) + bus) + dot(ctl, rowY(i) + 42)).join(""), cls);
+  }
+  wire(pre, line([END + 36, TOP - 10], [END + 60, TOP - 10]), "plain");
+  for (const i of BITS) for (const c of [END + 51, END + 75]) label(pre, c, rowY(i) + 61, "+", "tiny mid");
   label(pre, END + 57, BOTTOM + 38, "Precharge", "side mid");
 }
 
 function drawPcPath() {
-  const pcx = COLS[0].x, g = part("pc", "PC path");
-  const pc = BITS.map((i) => line([pcx - 5, rowY(i) + BBUS], [ADDR_X + 90, rowY(i) + BBUS])).join("");
-  const inc = BITS.map((i) => line([INCR_X + 80, rowY(i) + NODE - 6], [-120, rowY(i) + NODE - 6], [-120, rowY(i) + INC], [pcx - 34, rowY(i) + INC])
-    + line([-120, rowY(i) + INC], [ADDR_X + 90, rowY(i) + INC])).join("");
+  const pcx = COLS[0].x, g = part("pc", "PC path"), n = ADDR.node;
+  const pc = BITS.map((i) => line([pcx - 5, rowY(i) + BBUS], [n + 60, rowY(i) + BBUS])).join("");
+  const inc = BITS.map((i) => line([pcx - 34, rowY(i) + INC], [n + 30, rowY(i) + INC])).join("");
   wire(g, pc + inc, "pc bus");
   hit(g, pc + inc);
-  fill(g, BITS.map((i) => arrow(ADDR_X + 90, rowY(i) + BBUS, "l") + arrow(ADDR_X + 90, rowY(i) + INC, "l") + dot(-120, rowY(i) + INC)).join(""), "pc");
   for (const i of BITS) {
-    label(g, -140, rowY(i) + BBUS - 2, `PC bus ${i}`, "tiny end");
-    label(g, -112, rowY(i) + INC + 9, `inc bus ${i}`, "tiny");
+    label(g, -140, rowY(i) + BBUS - 2, `PC bus ${i}`, "tiny");
+    label(g, -140, rowY(i) + INC + 9, `inc bus ${i}`, "tiny");
   }
+  drawAddressRegister();
+  drawIncrementer();
+}
 
-  const out = BITS.map((i) => line([ADDR_X, rowY(i) + 32], [ADDR_X - 60, rowY(i) + 32])).join("");
-  const next = BITS.map((i) => line([ADDR_X + 90, rowY(i) + NODE - 6], [INCR_X, rowY(i) + NODE - 6])).join("");
-  wire(layer, out + next, "plain");
-  fill(layer, BITS.map((i) => arrow(ADDR_X - 60, rowY(i) + 32, "l") + arrow(INCR_X, rowY(i) + NODE - 6, "r")).join(""), "plain");
-
-  const addr = part("addr", "Address register"), incr = part("incr", "Address incrementer");
-  el("path", { d: BITS.map((i) => `M${ADDR_X} ${rowY(i) + 3}h90v${RH - 6}h-90Z`).join(""), class: "box" }, addr);
-  el("path", { d: BITS.map((i) => `M${INCR_X} ${rowY(i) + 39}h80v18h-80Z`).join(""), class: "box" }, incr);
+// One storage loop per bit, loaded from the ALU bus, the PC bus or the incrementer bus.
+function drawAddressRegister() {
+  const g = part("addr", "Address register"), n = ADDR.node;
+  outline(g, ADDR.x, TOP - 30, ADDR.w, 32 * RH + 36);
+  const inputs = [[n + 90, ALU, "wr", "ALU"], [n + 60, BBUS, "pc", "PC"], [n + 30, INC, "pc", "next"]];
+  for (const [c, bus, cls, name] of inputs) {
+    wire(g, BITS.map((i) => transistor(c - 14, c, rowY(i) + bus, rowY(i) + NODE, rowY(i) + 44)).join("") + line([c - 14, TOP - 14], [c - 14, BOTTOM - 20]), cls);
+    fill(g, BITS.map((i) => dot(c, rowY(i) + bus) + dot(c - 14, rowY(i) + 44)).join(""), cls);
+    label(g, c - 14, TOP - 18, name, "tiny mid");
+  }
+  let store = "", tri = "", pair = "", dots = "", out = "", pins = "";
   for (const i of BITS) {
-    label(addr, ADDR_X + 45, rowY(i) + 42, i, "num mid");
-    label(incr, INCR_X + 40, rowY(i) + 52, "next", "tiny mid");
+    const y = rowY(i), q = y + NODE, cell = latch(n, q, y + 34, -1);
+    store += line([n + 90, q], [n, q]) + cell.loop + line([n - 30, q], [n - 40, q]);
+    tri += cell.tri + triangle(n - 40, q, -1);
+    pair += cell.pair + inverterPair(n - 40, q, -1);
+    dots += cell.dots + dot(n + 60, q) + dot(n + 30, q);
+    // To the pins, and back under the cell to the incrementer.
+    out += line([n - 58, q], [n - 150, q]) + line([n - 66, q], [n - 66, y + 61.5], [i ? (i === 31 ? -310 : -242) : -258, y + 61.5]);
+    pins += arrow(n - 150, q, "l") + dot(n - 66, q);
+    label(g, n - 190, y + 58, i, "num mid");
   }
-  label(addr, ADDR_X + 45, BOTTOM + 38, "Address", "side mid");
-  label(addr, ADDR_X + 45, BOTTOM + 68, "register", "side mid");
-  label(incr, INCR_X + 40, BOTTOM + 38, "Incrementer", "side mid");
+  wire(g, store, "st");
+  inverters(g, tri, pair, "st");
+  fill(g, dots, "st");
+  wire(g, out, "plain");
+  fill(g, pins, "plain");
+  label(g, ADDR.x + ADDR.w / 2, BOTTOM + 38, "Address register", "side mid");
+  label(g, (ADDR.x + INCR.x + INCR.w) / 2, BOTTOM + 84, "Dashed outline: a typical circuit, not ARM's own", "side mid");
+}
+
+// Adds 2 or 4 by passing a carry up from bit to bit: the new bit is "bit XOR carry", and
+// the next carry is "bit AND carry". The +2 comes in at bit 1 and the +4 at bit 2.
+function drawIncrementer() {
+  const g = part("incr", "Address incrementer");
+  outline(g, INCR.x, TOP - 30, INCR.w, 32 * RH + 50);
+  let d = "", dots = "", inc = "", incDots = "";
+  for (const i of BITS) {
+    const y = rowY(i), a = y + 61.5, c = y + 56;
+    if (i === 0) {                             // never changes, so it goes straight through
+      inc += line([-258, a], [-258, y + INC]);
+      incDots += dot(-258, y + INC);
+      continue;
+    }
+    d += line([-310, a], [-310, y + 44], [-293, y + 44]) + line([-204, c], [-302, c], [-302, y + 50], [-293, y + 50]) + xorGate(-290, y + 47);
+    dots += dot(-310, a);
+    inc += line([-270, y + 47], [-258, y + 47], [-258, y + INC]);
+    incDots += dot(-258, y + INC);
+    if (i === 31) continue;                    // nothing left to carry into
+    d += line([-242, a], [-242, y + 45], [-232, y + 45]) + line([-236, c], [-236, y + 51], [-232, y + 51]) + andGate(-232, y + 48);
+    dots += dot(-236, c);
+    // Carry out, up to the row above. Bit 1's goes through an OR gate with +4.
+    if (i > 1) d += line([-212, y + 48], [-204, y + 48], [-204, y - 8]);
+    else d += line([-212, y + 48], [-184, y + 48]) + orGate(-184, y + 45) + line([-164, y + 45], [-158, y + 45], [-158, y - 8], [-204, y - 8]);
+  }
+  const one = rowY(1), foot = BOTTOM + 6;
+  d += line([-204, foot], [-204, one + 56]) + line([-192, foot], [-192, one + 42], [-184, one + 42]);
+  label(g, -208, foot + 8, "+2 THUMB", "tiny end");
+  label(g, -188, foot + 8, "+4 ARM", "tiny");
+  wire(g, d, "plain");
+  fill(g, dots, "plain");
+  wire(g, inc, "pc");
+  fill(g, incDots, "pc");
+  label(g, INCR.x + INCR.w / 2, BOTTOM + 50, "Incrementer", "side mid");
 }
 
 function drawStatus() {
-  const copy = part("copy", "Saving the CPSR");
   const used = BITS.filter((b) => FIELD(b) !== "R");
-  const d = used.map((i) => line([PSR_X + PSR_W, rowY(i) + 32], [psrX(1), rowY(i) + 32])).join("");
-  wire(copy, d, "plain");
-  fill(copy, used.map((i) => arrow(PSR_X + PSR_W, rowY(i) + 32, "l") + arrow(psrX(1), rowY(i) + 32, "r")).join(""), "plain");
-  hit(copy, d, 30);
-
   BANKS.forEach((bank, b) => {
-    const x = psrX(b), name = b ? `SPSR_${bank.id}` : "CPSR";
-    const parent = b ? part(`spsr_${bank.id}`, name) : el("g");
+    const x = psrX(b), width = b ? PSR_W : CPSR_W;
+    const parent = b ? part(`spsr_${bank.id}`, `SPSR_${bank.id}`) : el("g");
     if (b) { parent.classList.add("spsr"); parent.dataset.bank = b; }
     for (const id of ["N", "Z", "C", "V", "R", "I", "F", "T", "M"]) {
       const bits = BITS.filter((i) => FIELD(i) === id), hi = Math.max(...bits);
       const g = b ? parent : part(id, INFO[id][0], parent);
-      el("rect", { x: x + 3, y: rowY(hi) + 3, width: PSR_W - 6, height: bits.length * RH - 6, class: id === "R" ? "box ghost" : id === "M" ? "box md" : "box" }, g);
+      el("rect", { x: x + 2, y: rowY(hi) + 1, width: width - 4, height: bits.length * RH - 2, class: id === "R" ? "box ghost" : `box typ ${id === "M" ? "md" : "st"}` }, g);
       if (id === "R") {
-        label(g, 0, 0, "reserved", "side mid").setAttribute("transform", `translate(${x + PSR_W / 2 + 9} ${rowY(hi) + bits.length * RH / 2}) rotate(-90)`);
-      } else for (const i of bits) label(g, x + PSR_W / 2, rowY(i) + 44, id === "M" && b ? "M" : id === "M" ? "" : id, id === "M" && !b ? "name mid mbit md" : "name mid").dataset.bit = i;
+        label(g, 0, 0, "reserved", "side mid").setAttribute("transform", `translate(${x + width / 2 + 9} ${rowY(hi) + bits.length * RH / 2}) rotate(-90)`);
+        continue;
+      }
+      let d = "", ctl = "", tri = "", pair = "", dots = "", taps = "";
+      for (const i of bits) {
+        const y = rowY(i), q = y + NODE;
+        if (b) {
+          // Saved from the CPSR's inverted side and read from its own, so the value comes back the right way up.
+          const cell = latch(x + 32, q, y + 34);
+          d += line([x + 26, q], [x + 32, q]) + cell.loop + line([x + 62, q], [x + 86, q]);
+          ctl += transistor(x + 12, x + 26, y + SAVE, q, y + 36) + transistor(x + 72, x + 86, y + RESTORE, q, y + 38);
+          tri += cell.tri; pair += cell.pair; dots += cell.dots;
+          taps += dot(x + 26, y + SAVE) + dot(x + 86, y + RESTORE) + dot(x + 12, y + 36) + dot(x + 72, y + 38);
+          label(g, x + 110, y + 52, id, "name mid");
+        } else {
+          const cell = latch(x + 62, q, y + 34);
+          d += line([x + 24, q], [x + 62, q]) + cell.loop + line([x + 92, q], [x + 112, q]) + line([x + 104, q], [x + 104, y + SAVE])
+            + line([x + 130, q], [x + 138, q], [x + 138, y + 61.5], [x, y + 61.5]);
+          ctl += line([x, y + 30], [x + 24, y + 30]) + transistor(x + 10, x + 24, y + 30, q, y + 42) + transistor(x + 40, x + 54, y + RESTORE, q, y + 38);
+          tri += cell.tri + triangle(x + 112, q, 1); pair += cell.pair + inverterPair(x + 112, q, 1);
+          dots += cell.dots + dot(x + 104, q) + dot(x + 104, y + SAVE) + dot(x + 54, q);
+          taps += dot(x + 10, y + 42) + dot(x + 40, y + 38) + dot(x + 54, y + RESTORE);
+          const t = label(g, x + 174, y + 52, id === "M" ? "" : id, id === "M" ? "name mid mbit" : "name mid");
+          t.dataset.bit = i;
+        }
+      }
+      wire(g, d, "st");
+      wire(g, ctl, "plain");
+      inverters(g, tri, pair, "st");
+      fill(g, dots, "st");
+      fill(g, taps, "plain");
     }
-    label(parent, x + PSR_W / 2, TOP - 44, b ? "SPSR" : "CPSR", "side mid");
-    if (b) label(parent, x + PSR_W / 2, TOP - 16, bank.id, "side mid");
+    // Control lines. The flags can be updated without touching the bits below them.
+    const last = rowY(0) + 38;
+    if (b) wire(parent, line([x + 12, TOP - 6], [x + 12, last]) + line([x + 72, TOP - 6], [x + 72, last]), "plain");
+    else wire(parent, line([x + 10, TOP - 6], [x + 10, rowY(28) + 42]) + line([x + 10, rowY(7) - 6], [x + 10, rowY(0) + 42]) + line([x + 40, TOP - 6], [x + 40, last]), "plain");
+    for (const [dx, text] of b ? [[12, "save"], [72, "restore"]] : [[10, "flags"], [40, "restore"]]) label(parent, x + dx, TOP - 9, text, "tiny mid");
+    if (!b) label(parent, x + 14, rowY(7) - 8, "control bits", "tiny");
+    label(parent, x + width / 2, TOP - 50, b ? "SPSR" : "CPSR", "side mid");
+    if (b) label(parent, x + width / 2, TOP - 22, bank.id, "side mid");
   });
+  label(layer, (psrX(0) + psrX(5) + PSR_W) / 2, BOTTOM + 44, "Typical circuits, not ARM's own", "side mid");
+
+  const copy = part("copy", "Saving the CPSR"), end = psrX(5);
+  const d = used.map((i) => line([PSR_X + 104, rowY(i) + SAVE], [end + 26, rowY(i) + SAVE]) + line([PSR_X + 54, rowY(i) + RESTORE], [end + 86, rowY(i) + RESTORE])).join("");
+  wire(copy, d, "plain");
+  hit(copy, d, 9);
 
   // What the CPSR bits connect to.
-  const io = (bit, text, into) => {
-    const y = rowY(bit) + 32;
-    wire(layer, line([PSR_X - 80, y], [PSR_X, y]), "plain");
-    fill(layer, into ? arrow(PSR_X, y, "r") : arrow(PSR_X - 80, y, "l"), "plain");
-    label(layer, PSR_X - 90, y + 8, text, "side end");
+  const io = (bit, input, output) => {
+    const y = rowY(bit);
+    wire(layer, line([PSR_X - 80, y + 30], [PSR_X, y + 30]) + (output ? line([PSR_X - 80, y + 61.5], [PSR_X, y + 61.5]) : ""), "plain");
+    fill(layer, arrow(PSR_X, y + 30, "r") + (output ? arrow(PSR_X - 80, y + 61.5, "l") : ""), "plain");
+    label(layer, PSR_X - 88, y + 34, input, "io end");
+    if (output) label(layer, PSR_X - 88, y + 62, output, "io end");
   };
-  io(31, "from ALU", true); io(30, "from ALU", true); io(29, "ALU, shifter", true); io(28, "from ALU", true);
-  io(7, "to IRQ logic"); io(6, "to FIQ logic"); io(5, "to decoder");
+  io(31, "from ALU", "to conditions"); io(30, "from ALU", "to conditions"); io(29, "ALU or shifter", "to conditions"); io(28, "from ALU", "to conditions");
+  io(7, "from control", "to IRQ logic"); io(6, "from control", "to FIQ logic"); io(5, "from control", "to decoder");
+  for (let i = 0; i < 5; i++) io(i, "new mode");
 }
 
 // Names for the parts of each cell in the selected column, shown when zoomed in close.

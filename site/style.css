@@ -65,7 +65,9 @@ footer p { margin: 2px 0 0; max-width: 120ch; }
 .hit { fill: none; stroke: transparent; pointer-events: stroke; }
 .bg { fill: transparent; }
 .box { fill: var(--bg); stroke: var(--c, var(--ink)); stroke-width: var(--thin); }
-.ghost { stroke: var(--hair); }
+.ghost { stroke: var(--hair); fill: none; }
+.typ { stroke: var(--muted); stroke-width: var(--thin); stroke-dasharray: 10 7; }
+#map .io { font-size: 21px; }
 .pair, .names, #map.close .sym { display: none; }
 #map.close :is(.pair, .names) { display: inline; }
 #map .names text { font-size: 3px; fill: var(--c); pointer-events: none; }
