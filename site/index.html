@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARM7TDMI registers</title>
+<meta name="description" content="A zoomable map of the ARM7TDMI register bank: all 37 registers and the buses that connect them.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>ARM7TDMI registers</h1>
+  <div id="modes" role="group" aria-label="CPU mode"></div>
+  <div id="zoom" role="group" aria-label="Zoom">
+    <button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
+    <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+    <button type="button" data-zoom="fit">Fit</button>
+  </div>
+</header>
+<main>
+  <svg id="map" role="group" aria-label="Register bank circuit"></svg>
+  <noscript>This map needs JavaScript to draw itself.</noscript>
+</main>
+<footer aria-live="polite">
+  <h2 id="name"></h2>
+  <p id="text"></p>
+  <p id="source"></p>
+</footer>
+<script src="registers.js"></script>
+</body>
+</html>

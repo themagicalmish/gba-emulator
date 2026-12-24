@@ -1,0 +1,71 @@
+:root {
+  --bg: #fff; --ink: #1a1a1a; --muted: #6b6b6b; --wire: #a3a3a3; --hair: #dedede;
+  --accent: #0b62d6; --tint: #e6effc;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121212; --ink: #ededed; --muted: #a0a0a0; --wire: #6a6a6a; --hair: #333;
+    --accent: #78b0ff; --tint: #1b2c45;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column; height: 100dvh;
+  background: var(--bg); color: var(--ink);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+}
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 12px 20px; }
+h1 { font-size: 14px; font-weight: 600; margin: 0; }
+#modes { display: flex; flex-wrap: wrap; gap: 2px; }
+#zoom { margin-left: auto; display: flex; gap: 2px; }
+button {
+  font: inherit; color: var(--muted); background: none; border: 0; border-radius: 5px;
+  padding: 4px 10px; cursor: pointer;
+}
+button:hover { color: var(--ink); }
+button[aria-pressed="true"] { color: var(--accent); background: var(--tint); }
+:focus { outline: none; }
+button:focus-visible { outline: 2px solid var(--accent); }
+
+main { flex: 1; min-height: 0; border-block: 1px solid var(--hair); }
+#map { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+#map.dragging { cursor: grabbing; }
+
+footer { padding: 10px 20px 12px; min-height: 110px; }
+@media (max-width: 700px) { footer { min-height: 190px; } }
+footer h2 { font-size: 14px; font-weight: 600; margin: 0; }
+footer p { margin: 2px 0 0; max-width: 120ch; }
+#source { color: var(--muted); font-size: 12px; }
+#source a { color: inherit; }
+
+/* Circuit */
+#map text { fill: var(--ink); font-size: 16px; }
+#map .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+#map .small { font-size: 14.5px; fill: var(--muted); }
+#map .title { font-size: 18px; font-weight: 600; }
+#map .mid { text-anchor: middle; }
+#map .end { text-anchor: end; }
+.w { fill: none; stroke: var(--wire); stroke-width: 1.4; }
+.thin { stroke-width: 1; }
+.ctl { stroke-dasharray: 4 3; stroke-width: 1; }
+.dot { fill: var(--wire); }
+.head { fill: var(--wire); }
+.hit { fill: none; stroke: transparent; stroke-width: 12; pointer-events: stroke; }
+.box { fill: var(--bg); stroke: var(--ink); stroke-width: 1.2; }
+.ghost { fill: var(--bg); stroke: var(--wire); stroke-dasharray: 3 3; }
+.tick { stroke: var(--hair); stroke-width: 1; }
+.tag { fill: var(--bg); stroke: none; }
+[data-id] { cursor: pointer; }
+[data-id]:hover .box, [data-id]:focus-visible .box { stroke: var(--accent); }
+[data-id]:focus-visible .box { stroke-width: 2.5; }
+[data-id]:hover > .w, [data-id]:focus-visible > .w { stroke: var(--accent); }
+.off { opacity: .28; }
+.on .box { fill: var(--tint); stroke: var(--accent); }
+.on > .w, .path { stroke: var(--accent); }
+.on > .w { stroke-width: 2; }
+.on > .dot, .on > .head { fill: var(--accent); }
+#map .on > text, #map .live text { fill: var(--accent); }
+.path { fill: none; stroke-width: 2; pointer-events: none; }
+.path.ctl { stroke-width: 1.5; }
+.pathdot { fill: var(--accent); pointer-events: none; }

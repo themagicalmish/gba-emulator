@@ -22,6 +22,9 @@ Detailed technical documentation for this repository:
 * [`docs/hardware/arm7tdmi.md`](docs/hardware/arm7tdmi.md): How the ARM7TDMI CPU works (in progress).
 * [`docs/hardware/memory-map.md`](docs/hardware/memory-map.md): Reference for the 32-bit address space and wait states.
 
+## CPU Map
+[Open the CPU map](https://themagicalmish.github.io/gba-emulator/), a zoomable map of the ARM7TDMI register bank and the buses around it. The source is in `site/`. It has no build step or dependencies.
+
 ## Status
 Early scaffolding: memory bus (`src/bus.rs`) and CPU register/mode state
 (`src/cpu.rs`) are in place. ARM/THUMB instruction decode and execution,

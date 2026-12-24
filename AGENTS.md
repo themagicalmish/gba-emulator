@@ -44,7 +44,7 @@ For each section, the agent teaches the topic and asks questions, Hamish writes 
 
 ### CPU visualiser (idea, not designed yet)
 A zoomable, interactive diagram of the CPU on GitHub Pages, for learning and for the portfolio. Hamish sketches the layout; the agent builds the page.
-1. **Static map:** registers, shifter, ALU, buses and pipeline, with explanations or doc links. Start once the ALU and buses sections are written.
+1. **Static map:** registers, shifter, ALU, buses and pipeline, with explanations or doc links. The register bank is done, in `site/`. Add the other parts as their doc sections are written.
 2. **Scripted playback:** step through prepared instructions and watch values move between parts.
 3. **Live:** the Rust core compiled to WebAssembly, showing its real state after each step. Movement along wires is an animation of what the instruction did, not a signal-level simulation.
 
