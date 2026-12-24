@@ -12,6 +12,10 @@
 <body>
 <header>
   <h1>ARM7TDMI registers</h1>
+  <div id="views" role="group" aria-label="View">
+    <button type="button" data-view="circuit">Circuit</button>
+    <button type="button" data-view="logic">Logic</button>
+  </div>
   <div id="modes" role="group" aria-label="CPU mode"></div>
   <div id="paths" role="group" aria-label="Highlight"></div>
   <div id="zoom" role="group" aria-label="Zoom">
@@ -30,6 +34,9 @@
   <p id="text"></p>
   <p id="source"></p>
 </footer>
-<script src="registers.js"></script>
+<script src="data.js"></script>
+<script src="circuit.js"></script>
+<script src="logic.js"></script>
+<script src="main.js"></script>
 </body>
 </html>

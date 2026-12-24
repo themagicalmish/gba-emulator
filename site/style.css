@@ -17,13 +17,13 @@ body {
   background: var(--bg); color: var(--ink);
   font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
 }
-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 12px 20px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 20px; }
 h1 { font-size: 14px; font-weight: 600; margin: 0; }
-#modes, #paths { display: flex; flex-wrap: wrap; gap: 2px; }
+#views, #modes, #paths { display: flex; flex-wrap: wrap; gap: 2px; }
 #zoom { margin-left: auto; display: flex; gap: 2px; }
 button {
   font: inherit; color: var(--muted); background: none; border: 0; border-radius: 5px;
-  padding: 4px 10px; cursor: pointer;
+  padding: 4px 7px; cursor: pointer;
 }
 button:hover { color: var(--ink); }
 button[aria-pressed="true"] { color: var(--accent); background: var(--tint); }
@@ -41,9 +41,11 @@ footer p { margin: 2px 0 0; max-width: 120ch; }
 #source { color: var(--muted); font-size: 12px; }
 #source a { color: inherit; }
 
-#paths button::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--c); }
+#paths button::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--c); }
 
-/* Circuit. --c is the colour of a signal path. */
+[data-view="logic"] :is([data-path="st"], [data-zoom="cell"]) { display: none; }
+
+/* Map. --c is the colour of a signal path. */
 .st { --c: var(--ink); } .plain { --c: var(--muted); }
 .wr { --c: var(--wr); } .ra { --c: var(--ra); } .rb { --c: var(--rb); } .pc { --c: var(--pc); } .md { --c: var(--md); }
 #map text { fill: var(--muted); font-size: 24px; }
@@ -72,6 +74,29 @@ footer p { margin: 2px 0 0; max-width: 120ch; }
 .on > .bg, .on > .box { fill: var(--tint); }
 .on > .en, .live { stroke-width: calc(var(--thin) * 2.2); }
 [data-id]:focus-visible > .bg, [data-id]:focus-visible > .box { stroke: var(--accent); stroke-width: 6; }
+
+/* Logic view: grey wires, with the selected register's own path in colour */
+.hidden { display: none; }
+#map .logic text { font-size: 16px; fill: var(--ink); }
+#map .logic .small { font-size: 14.5px; fill: var(--muted); }
+#map .logic .title { font-size: 20px; font-weight: 600; }
+#map .logic .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+#map .logic .mbit, #map .logic .live text { fill: var(--md); }
+.logic :is(.w, .f) { --c: var(--wire); }
+.logic .w { stroke-width: 1.4; }
+.logic .ctl { stroke-dasharray: 4 3; }
+.logic .box { stroke: var(--ink); stroke-width: 1.2; }
+.logic .ghost { stroke: var(--wire); stroke-dasharray: 3 3; }
+.logic .tick { stroke: var(--hair); }
+.logic .tag { fill: var(--bg); }
+.logic .own .box { stroke: var(--md); }
+#map .logic .own .small { fill: var(--md); }
+.logic { --c: var(--ink); }
+#map .logic .on > :is(.w, .f) { --c: inherit; }
+.logic .on > .w { stroke-width: 2.4; }
+.logic [data-id]:hover > .box { stroke: var(--accent); }
+.logic .on > .box { stroke: var(--accent); }
+.path { fill: none; stroke: var(--c); stroke-width: 2.6; pointer-events: none; }
 
 /* Registers the current mode cannot reach */
 .off .w, .off .f { --c: var(--faint); }
