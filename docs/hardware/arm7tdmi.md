@@ -1,0 +1,59 @@
+# ARM7TDMI CPU
+
+The ARM7TDMI is a 32 bit CPU for the ARM/THUMB instruction sets which has the following registers:
+- r0-r12 for general purpose
+- r13 Stack pointer (SP)
+- r14 Link register (LR)
+- r15 Program counter (PC)
+- Current Program Status Register (CPSR)
+
+## ARM-state register set
+
+A register is one of the most important pieces of circuitry that make up a CPU. The first ones that are important to understand are what is referred to as the ARM-state register set. These are the ones that programs can read and write to. Note that a register in the general sense is just a useful piece of circuitry for storing bits that is faster than memory, and there are other registers elsewhere in the CPU hardware. These registers are special since they are what programs actually see and use. 
+
+![ARM-state register set: r0-r12, SP, LR, PC and the CPSR](images/registers.svg)
+
+The registers that programs can actually read/write to are determined by the current CPU mode.
+
+| Mode | CPSR bits 4-0 | Entered when | Registers it has its own copy of |
+|---|---|---|---|
+| User | `10000` | Running normal code, unprivileged | None |
+| System | `11111` | Running normal code, privileged | None (shares User's) |
+| IRQ | `10010` | A normal interrupt arrives | r13, r14, SPSR |
+| FIQ | `10001` | A fast interrupt arrives | r8-r14, SPSR |
+| Supervisor | `10011` | Reset, or a program runs `SWI` | r13, r14, SPSR |
+| Abort | `10111` | A memory access is rejected | r13, r14, SPSR |
+| Undefined | `11011` | An unrecognised instruction is executed | r13, r14, SPSR |
+
+### General Purpose
+
+These registers are used by programs to run computations. ARM instructions can use them freely to contain numbers, pointers, or whatever data they please. Most THUMB instructions can only use r0-r7. This is due to THUMB being a 16 bit instruction set rather than a 32 bit one.
+
+### Stack Pointer
+
+This register points to the location in memory of the top of the stack - where we keep memory for running programs. The stack consists of saved return addresses, registers and local variables and grows downwards in memory. This means pushing something to the stack decreases the address in SP. 
+
+### Link Register
+
+This register holds the return address of where to continue once a function finishes. This means that for leaf calls (functions that do not have any call to a function within them), they can use this address which is already in a CPU register. Otherwise, they would have to use the stack pointer to find the return address which was pushed to the stack, which would involve memory operations and be slower. The register is populated by the call itself, before the function starts running. 
+
+### Program Counter
+
+This register points to the location in memory of the instruction currently being fetched. As this CPU is pipelined, we will go into what this means in more depth later.
+
+### Current Program Status Register
+
+The CPSR describes the state of the CPU right now. Most of its bits are unused. The following table describes the role of each bit:
+
+| Bits | Field | Meaning |
+|---|---|---|
+| 31 | N | Result was negative (a copy of its top bit) |
+| 30 | Z | Result was zero |
+| 29 | C | Addition: 1 = carry out (unsigned overflow). Subtraction and compare: 1 = no borrow. Shifts: the last bit shifted out |
+| 28 | V | Signed overflow: the result didn't fit in a signed 32-bit number |
+| 27-8 | Reserved | Unused on this CPU |
+| 7 | I | 1 = normal interrupts (IRQ) disabled |
+| 6 | F | 1 = fast interrupts (FIQ) disabled |
+| 5 | T | 0 = ARM state, 1 = THUMB state |
+| 4-0 | Mode | Which mode the CPU is in, such as User, System or IRQ |
+

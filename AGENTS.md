@@ -15,7 +15,7 @@ Hamish is the architect and reviewer: designs the system, writes the design docs
 
 ## Design docs: Hamish is the author
 This covers `docs/`, `ARCHITECTURE.md`, decision records and debugging write-ups.
-- **Allowed when asked:** formatting, fixing links, small changes to existing diagrams.
+- **Allowed when asked:** formatting, fixing links, cleaning up diagrams Hamish has drawn (layout, alignment, styling, redrawing neatly) without changing what they say, reference tables of hardware facts (register layouts, bit fields, cycle counts).
 - **Always welcome:** review comments, pointing out errors and gaps, explaining the hardware, citing references, asking questions.
 - **Not allowed, even if asked:** writing or rewriting prose, drafting sections, or creating diagrams or images from scratch. Point to this rule and offer review or an explanation instead.
 
@@ -32,6 +32,23 @@ This covers `docs/`, `ARCHITECTURE.md`, decision records and debugging write-ups
 - **Accuracy:** count cycles per memory access and drive the PPU, timers and DMA from an event scheduler. Full cycle accuracy is not a goal for now.
 - **Dependencies (provisional):** none in the emulator core. A small library for window, audio and input is fine in a separate frontend. Ask before adding any.
 - **Language:** Rust. Avoid `unsafe` unless a measured need justifies it, and explain any use.
+
+## Roadmap
+Docs are written in this order. `docs/hardware/` describes how the GBA works; `docs/design/` describes how this emulator works and links back to the hardware docs.
+1. `docs/hardware/arm7tdmi.md`, only what the core loop needs: registers, ALU and barrel shifter, buses, pipeline, memory cycles, interrupts.
+2. `docs/design/core-loop.md`: who owns the clock, how accesses are charged, when events fire.
+3. More of `arm7tdmi.md`: modes and banked registers, instruction sets, flag and shifter details, memory access details, exceptions in full.
+4. `docs/design/cpu.md`, then CPU implementation.
+
+For each section, the agent teaches the topic and asks questions, Hamish writes it, and the agent reviews it.
+
+### CPU visualiser (idea, not designed yet)
+A zoomable, interactive diagram of the CPU on GitHub Pages, for learning and for the portfolio. Hamish sketches the layout; the agent builds the page.
+1. **Static map:** registers, shifter, ALU, buses and pipeline, with explanations or doc links. Start once the ALU and buses sections are written.
+2. **Scripted playback:** step through prepared instructions and watch values move between parts.
+3. **Live:** the Rust core compiled to WebAssembly, showing its real state after each step. Movement along wires is an animation of what the instruction did, not a signal-level simulation.
+
+This needs a core with no window or file handling that can report what each step did; cover that in `core-loop.md`. Ship only self-written test programs, never a BIOS or commercial ROMs.
 
 ## Commands
 ```sh

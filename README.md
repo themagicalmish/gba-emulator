@@ -19,7 +19,8 @@ A low-level emulation project targeting the Game Boy Advance hardware.
 ## Documentation Index
 Detailed technical documentation for this repository:
 * `ARCHITECTURE.md`: High-level system topology and component breakdown.
-* `MEMORY_MAP.md`: Reference for the 32-bit address space and wait states.
+* [`docs/hardware/arm7tdmi.md`](docs/hardware/arm7tdmi.md): How the ARM7TDMI CPU works (in progress).
+* [`docs/hardware/memory-map.md`](docs/hardware/memory-map.md): Reference for the 32-bit address space and wait states.
 
 ## Status
 Early scaffolding: memory bus (`src/bus.rs`) and CPU register/mode state

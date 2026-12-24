@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 540" width="700" height="540" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title id="t">ARM-state register set</title>
+<desc id="d">r0 to r12 are general purpose, and most THUMB instructions can only use r0 to r7. r13 is SP, r14 is LR and r15 is PC. The CPSR is separate. Each register is 32 bits wide.</desc>
+<rect x="1" y="1" width="698" height="538" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+<text x="40" y="44" font-size="20" font-weight="600" fill="#0f172a">ARM-state register set</text>
+<path d="M40 74V86M40 80H138M202 80H300M300 74V86" fill="none" stroke="#64748b" stroke-width="1.5"/>
+<text x="170" y="85" font-size="14" text-anchor="middle" fill="#475569">32 bits</text>
+<text x="40" y="116" font-size="14" text-anchor="start" fill="#475569">General purpose registers</text>
+<rect x="40" y="128" width="260" height="36" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="170" y="151.5" font-size="15" text-anchor="middle" fill="#0f172a">r0</text>
+<circle cx="162" cy="178" r="2" fill="#64748b"/><circle cx="170" cy="178" r="2" fill="#64748b"/><circle cx="178" cy="178" r="2" fill="#64748b"/>
+<rect x="40" y="192" width="260" height="36" rx="6" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+<text x="170" y="215.5" font-size="15" text-anchor="middle" fill="#0f172a">r7</text>
+<rect x="40" y="240" width="260" height="36" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text x="170" y="263.5" font-size="15" text-anchor="middle" fill="#0f172a">r8</text>
+<circle cx="162" cy="290" r="2" fill="#64748b"/><circle cx="170" cy="290" r="2" fill="#64748b"/><circle cx="178" cy="290" r="2" fill="#64748b"/>
+<rect x="40" y="304" width="260" height="36" rx="6" fill="#f1f5f9" stroke="#64748b" stroke-width="1.5"/>
+<text x="170" y="327.5" font-size="15" text-anchor="middle" fill="#0f172a">r12</text>
+<path d="M312 128H322V228H312" fill="none" stroke="#64748b" stroke-width="1.5"/>
+<text x="334" y="183" font-size="14" text-anchor="start" fill="#475569">Used by most THUMB instructions</text>
+<rect x="40" y="372" width="260" height="36" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="170" y="395.5" font-size="15" text-anchor="middle" fill="#0f172a">r13 (SP)</text>
+<rect x="40" y="420" width="260" height="36" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="170" y="443.5" font-size="15" text-anchor="middle" fill="#0f172a">r14 (LR)</text>
+<rect x="40" y="468" width="260" height="36" rx="6" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+<text x="170" y="491.5" font-size="15" text-anchor="middle" fill="#0f172a">r15 (PC)</text>
+<rect x="400" y="420" width="260" height="36" rx="6" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+<text x="530" y="443.5" font-size="15" text-anchor="middle" fill="#0f172a">CPSR</text>
+</svg>

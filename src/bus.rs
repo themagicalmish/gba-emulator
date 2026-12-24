@@ -1,5 +1,5 @@
 //! System memory bus: owns all RAM regions and routes reads/writes across
-//! the address space described in MEMORY_MAP.md.
+//! the address space described in docs/hardware/memory-map.md.
 
 pub const BIOS_SIZE: usize = 0x4000; // 16 KB
 pub const EWRAM_SIZE: usize = 0x40000; // 256 KB
