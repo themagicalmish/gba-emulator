@@ -86,6 +86,12 @@ const INFO = {
   bank: ["Mode", "The five mode bits in the CPSR are decoded into one line per bank, and the banked columns need theirs to be on. This is why r13 can mean six different columns. Change the mode at the top to see which columns can be reached.", "TRM 2.6.1, 2.7.2. The gates are typical ones, not ARM's"],
   pre: ["Precharge", "Charges every A and B bus wire high before a read, so a cell only ever has to pull a wire low. One transistor per wire connects it to power, marked +.", "Furber slides. The circuit is a typical one, not ARM's"],
   copy: ["Saving the CPSR", "On an exception the CPU copies the CPSR into the new mode's SPSR. Returning from the exception copies it back. ARM has not published this wiring, so MRS and MSR, which move status registers to and from general registers, are not drawn.", "TRM 2.8.2, 2.8.3. The circuit is a typical one, not ARM's"],
+  regbank: ["Register bank", "The hardware that holds all 37 registers, with the wiring that picks between them. A program only sees part of it at a time, the ARM-state register set: r0 to r15, the CPSR and, in most modes, one SPSR.", "TRM 2.6, Figure 1-3"],
+  xalu: ["ALU (not covered yet)", "Does the arithmetic and logic. Takes one value from the A bus and one from the barrel shifter, sends the result back to the registers on the ALU bus, and updates the flags.", "TRM Figure 1-3"],
+  xshift: ["Barrel shifter (not covered yet)", "Can shift the value on the B bus before it reaches the ALU. The last bit shifted out can become the C flag.", "TRM Figure 1-3"],
+  xmul: ["Multiplier (not covered yet)", "Takes its values from the A and B buses. The way its result gets back is not drawn yet.", "TRM Figure 1-3"],
+  xwrite: ["Write data register (not covered yet)", "Holds a value from the B bus on its way out to memory, for store instructions.", "TRM Figure 1-3"],
+  xctl: ["Instruction decoder and control (not covered yet)", "Works out what each instruction needs and sends the register numbers to the bank. It uses the flags to decide whether an instruction runs, T to choose ARM or THUMB, and I and F to decide whether to accept interrupts.", "TRM Figure 1-3, 2.7"],
   N: ["CPSR bit 31: N", "Negative. A copy of the top bit of the result.", "TRM 2.7.1, GBATEK"],
   Z: ["CPSR bit 30: Z", "Zero. Set when the result was 0.", "TRM 2.7.1, GBATEK"],
   C: ["CPSR bit 29: C", "Carry. For additions, 1 means a carry out. For subtractions and compares, 1 means no borrow. For shifts, the last bit shifted out.", "TRM 2.7.1, GBATEK"],
@@ -131,3 +137,12 @@ const fill = (g, d, cls) => el("path", { d, class: `f ${cls}` }, g);
 // A clickable part of the map. Its data-id is the entry it opens.
 const part = (id, name, parent = layer) => el("g", { "data-id": id, tabindex: 0, role: "button", "aria-label": name }, parent);
 const hit = (g, d, width = 7) => el("path", { d, class: "hit", "stroke-width": width }, g);
+// Another part of the CPU, left empty until its section is written.
+function emptyBlock(id, x, y, w, h, names, size = "") {
+  const g = part(id, INFO[id][0]);
+  g.classList.add("empty");
+  el("rect", { x, y, width: w, height: h, rx: 6, class: "box" }, g);
+  const rows = [...names, "not covered yet"], step = size ? 38 : 24;
+  rows.forEach((text, i) => el("text", { x: x + w / 2, y: y + h / 2 + (i - (rows.length - 1) / 2) * step + step / 3,
+    class: `mid ${i < names.length ? "blockname" : "blocknote"} ${size}` }, g, text));
+}

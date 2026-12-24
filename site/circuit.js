@@ -33,7 +33,12 @@ const INCR = { x: -326, w: 180 };              // incrementer
 const PSR_X = END + 700, CPSR_W = 210, PSR_W = 130;
 const psrX = (b) => PSR_X + (b ? CPSR_W + 20 + (b - 1) * PSR_W : 0);
 const SAVE = 10, RESTORE = 20;                 // heights of the wires between the CPSR and SPSRs
-const BOUNDS = { x: -760, y: 0, w: psrX(5) + PSR_W + 40 + 760, h: BOTTOM + 110 };
+const BOUNDS = { x: -800, y: -90, w: psrX(5) + PSR_W + 60 + 800, h: BOTTOM + 610 };
+// Beyond the bank, each group of 32 wires is drawn as one thick line.
+const BUNDLE = { wr: OUT_X, ra: OUT_X + 20, rb: OUT_X + 40 };
+const FLAGS_IN = PSR_X - 60, PSR_OUT = PSR_X - 72, PSR_IN = PSR_X - 84;
+const BLOCK_Y = BOTTOM + 230, BLOCK_H = 130, BLOCK_W = 270;
+const BLOCKS = { mul: 3010, alu: 3320, shift: 3630, write: 3940 };
 const BITS = range(0, 31);
 const BIT_NAMES = { 31: "N", 30: "Z", 29: "C", 28: "V", 7: "I", 6: "F", 5: "T" };
 const FIELD = (bit) => BIT_NAMES[bit] || (bit < 5 ? "M" : "R");
@@ -242,11 +247,13 @@ function drawDecoderLines() {
   for (const { cls, y, name } of BANDS) {
     let d = "";
     for (let i = 0; i < 8; i++) {
-      d += line([-90, y + i * 12], [END - 4, y + i * 12]);
-      label(sel, -98, y + i * 12 + 3, `${i % 2 ? "not " : ""}bit ${3 - (i >> 1)}`, "tiny end");
+      d += line([-140, y + i * 12], [END - 4, y + i * 12]);
+      label(sel, -94, y + i * 12 - 1.5, `${i % 2 ? "not " : ""}bit ${3 - (i >> 1)}`, "tiny end");
     }
     wire(sel, d, `${cls} bus`);
     hit(sel, d, 12);
+    wire(sel, line([-140, y], [-140, y + 90], [-520, y + 90]), `${cls} bundle`);
+    fill(sel, arrow(-140, y + 90, "r", 16), cls);
     label(sel, -160, y + 40, name, "big end");
     label(sel, -160, y + 70, "4-bit register number", "side end");
   }
@@ -261,20 +268,34 @@ function drawBuses() {
   bus(alu, (y) => line([OUT_X, y + ALU], [ADDR.node + 90, y + ALU]), "wr");
   fill(alu, BITS.map((b) => arrow(END + 110, rowY(b) + ALU, "l")).join(""), "wr");
   const a = part("a", "A bus"), b = part("bb", "B bus");
-  bus(a, (y) => line([pcx + 91, y + ABUS], [OUT_X, y + ABUS]), "ra");
-  fill(a, BITS.map((i) => arrow(OUT_X, rowY(i) + ABUS, "r")).join(""), "ra");
-  bus(b, (y) => line([pcx + 109, y + BBUS], [OUT_X, y + BBUS]), "rb");
-  fill(b, BITS.map((i) => arrow(OUT_X, rowY(i) + BBUS, "r")).join(""), "rb");
+  bus(a, (y) => line([pcx + 91, y + ABUS], [BUNDLE.ra, y + ABUS]), "ra");
+  fill(a, BITS.map((i) => arrow(END + 150, rowY(i) + ABUS, "r")).join(""), "ra");
+  bus(b, (y) => line([pcx + 109, y + BBUS], [BUNDLE.rb, y + BBUS]), "rb");
+  fill(b, BITS.map((i) => arrow(END + 150, rowY(i) + BBUS, "r")).join(""), "rb");
   for (const bit of BITS) {
     const y = rowY(bit);
-    label(alu, OUT_X + 6, y + ALU + 2, `ALU bus ${bit}`, "tiny");
-    label(a, OUT_X + 6, y + ABUS + 3, `A bus ${bit}`, "tiny");
-    label(b, OUT_X + 6, y + BBUS + 4, `B bus ${bit}`, "tiny");
-    label(layer, OUT_X + 90, y + 42, bit, "num mid");
+    label(alu, OUT_X + 48, y + ALU + 2, `ALU bus ${bit}`, "tiny");
+    label(a, OUT_X + 48, y + ABUS + 3, `A bus ${bit}`, "tiny");
+    label(b, OUT_X + 48, y + BBUS + 4, `B bus ${bit}`, "tiny");
+    label(layer, OUT_X + 130, y + 42, bit, "num mid");
   }
   label(alu, END + 40, TOP - 122, "ALU bus, from the ALU", "big wr");
   label(a, END + 40, TOP - 78, "A bus, to ALU", "big ra");
   label(b, END + 40, TOP - 34, "B bus, to shifter", "big rb");
+
+  // As thick lines to the blocks underneath.
+  const { mul, alu: xalu, shift, write } = BLOCKS, top = BLOCK_Y;
+  const run = (g, cls, y, first, ends) => {
+    const x = BUNDLE[cls];
+    wire(g, line([x, first], [x, y]) + line([Math.min(x, ...ends), y], [Math.max(x, ...ends), y]) + ends.map((e) => line([e, y], [e, top])).join(""), `${cls} bundle`);
+    hit(g, line([x, first], [x, y]), 14);
+    fill(g, ends.map((e) => arrow(e, top, "d", 16)).join("") + [x, ...ends].map((e) => dot(e, y, 5)).join(""), cls);
+  };
+  run(a, "ra", BOTTOM + 130, TOP + ABUS, [mul + 80, xalu + 80]);
+  run(b, "rb", BOTTOM + 160, TOP + BBUS, [mul + 190, shift + 135, write + 135]);
+  wire(alu, line([xalu + 200, top], [xalu + 200, BOTTOM + 190], [BUNDLE.wr, BOTTOM + 190], [BUNDLE.wr, TOP + ALU]), "wr bundle");
+  hit(alu, line([BUNDLE.wr, BOTTOM + 190], [BUNDLE.wr, TOP + ALU]), 14);
+  fill(alu, arrow(BUNDLE.wr, BOTTOM + 100, "u", 16), "wr");
 
   const pre = part("pre", "Precharge");
   // A transistor from each wire to power. The circle means it switches on when its control line is low.
@@ -331,7 +352,7 @@ function drawAddressRegister() {
   wire(g, out, "plain");
   fill(g, pins, "plain");
   label(g, ADDR.x + ADDR.w / 2, BOTTOM + 38, "Address register", "side mid");
-  label(g, (ADDR.x + INCR.x + INCR.w) / 2, BOTTOM + 84, "Dashed outline: a typical circuit, not ARM's own", "side mid");
+  label(g, -405, BOTTOM + 84, "Dashed outline: a typical circuit, not ARM's own", "side mid");
 }
 
 // Adds 2 or 4 by passing a carry up from bit to bit: the new bit is "bit XOR carry", and
@@ -428,17 +449,26 @@ function drawStatus() {
   wire(copy, d, "plain");
   hit(copy, d, 9);
 
-  // What the CPSR bits connect to.
+  // What the CPSR bits connect to. The wires gather into thick lines that leave the bank.
   const io = (bit, input, output) => {
-    const y = rowY(bit);
-    wire(layer, line([PSR_X - 80, y + 30], [PSR_X, y + 30]) + (output ? line([PSR_X - 80, y + 61.5], [PSR_X, y + 61.5]) : ""), "plain");
-    fill(layer, arrow(PSR_X, y + 30, "r") + (output ? arrow(PSR_X - 80, y + 61.5, "l") : ""), "plain");
-    label(layer, PSR_X - 88, y + 34, input, "io end");
-    if (output) label(layer, PSR_X - 88, y + 62, output, "io end");
+    const y = rowY(bit), from = bit >= 28 ? FLAGS_IN : PSR_IN;
+    wire(layer, line([from, y + 30], [PSR_X, y + 30]) + (output ? line([PSR_OUT, y + 61.5], [PSR_X, y + 61.5]) : ""), "plain");
+    fill(layer, arrow(PSR_X, y + 30, "r") + dot(from, y + 30) + (output ? dot(PSR_OUT, y + 61.5) : ""), "plain");
+    label(layer, PSR_X - 96, y + 34, input, "io end");
+    if (output) label(layer, PSR_X - 96, y + 62, output, "io end");
   };
   io(31, "from ALU", "to conditions"); io(30, "from ALU", "to conditions"); io(29, "ALU or shifter", "to conditions"); io(28, "from ALU", "to conditions");
   io(7, "from control", "to IRQ logic"); io(6, "from control", "to FIQ logic"); io(5, "from control", "to decoder");
   for (let i = 0; i < 5; i++) io(i, "new mode");
+  const under = BLOCK_Y + BLOCK_H, half = BLOCK_W / 2;
+  wire(layer, line([BLOCKS.alu + half, under], [BLOCKS.alu + half, under + 30], [FLAGS_IN, under + 30], [FLAGS_IN, rowY(31) + 30])
+    + line([BLOCKS.shift + half, under], [BLOCKS.shift + half, under + 30])
+    + line([PSR_OUT, rowY(31) + 61.5], [PSR_OUT, under + 60], [-740, under + 60], [-740, 700])
+    + line([-770, 700], [-770, under + 90], [PSR_IN, under + 90], [PSR_IN, rowY(7) + 30]), "plain bundle");
+  fill(layer, dot(BLOCKS.shift + half, under + 30, 5) + arrow(FLAGS_IN, BOTTOM + 110, "u", 16) + arrow(PSR_IN, BOTTOM + 110, "u", 16) + arrow(-740, 700, "u", 16), "plain");
+  label(layer, BLOCKS.write + half, under + 22, "new flags", "side mid");
+  label(layer, 1500, under + 52, "flags, T, I and F, to control", "side mid");
+  label(layer, 1500, under + 116, "new mode and control bits, from control", "side mid");
 }
 
 // Names for the parts of each cell in the selected column, shown when zoomed in close.
@@ -467,8 +497,26 @@ function drawNames(r) {
   }
 }
 
+// The box around the bank, and the blocks it connects to. It steps in at the bottom left,
+// because the address register and incrementer are separate parts of the CPU.
+function drawSurroundings() {
+  const g = part("regbank", "Register bank"), right = psrX(5) + PSR_W + 24;
+  const d = `M-490 -14H${right}V${BOTTOM + 92}H-86V738H-490Z`;
+  el("path", { d, class: "bankbox" }, g);
+  hit(g, d, 24);
+  label(g, -480, -34, "Register bank", "banktitle");
+  for (const [id, name] of [["mul", "Multiplier"], ["alu", "ALU"], ["shift", "Barrel shifter"], ["write", "Write data"]]) {
+    emptyBlock(`x${id}`, BLOCKS[id], BLOCK_Y, BLOCK_W, BLOCK_H, [name], "large");
+  }
+  emptyBlock("xctl", -780, 270, 260, 430, ["Instruction", "decoder", "and control"], "large");
+  const y = BLOCK_Y + BLOCK_H / 2;
+  wire(layer, line([BLOCKS.shift, y], [BLOCKS.alu + BLOCK_W, y]), "plain bundle");
+  fill(layer, arrow(BLOCKS.alu + BLOCK_W, y, "l", 16), "plain");
+}
+
 const circuitRoot = el("g", { class: "view circuit" });
 layer = circuitRoot;
+drawSurroundings();
 COLS.forEach(drawColumn);
 drawGroups();
 drawDecoderLines();

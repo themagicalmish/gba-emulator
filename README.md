@@ -25,6 +25,17 @@ Detailed technical documentation for this repository:
 ## CPU Map
 [Open the CPU map](https://themagicalmish.github.io/gba-emulator/), a zoomable circuit of the ARM7TDMI register bank: every bit of every register, down to the transistors. ARM has not published the ARM7TDMI's own cell circuit, so it uses the documented ARM1/ARM2 one. Parts in dashed outlines are typical circuits standing in for unpublished ones. A second view shows the same registers as a block diagram. The source is in `site/`. It has no build step or dependencies.
 
+## TODO
+Next up: a `## CPU modes` section in [`docs/hardware/arm7tdmi.md`](docs/hardware/arm7tdmi.md), before the ALU. Points to cover:
+- [ ] **The same register name can mean different physical registers, depending on the mode.** There are six r13s! (banked registers)
+- [ ] Why: an interrupt handler needs its own stack pointer and return address, without overwriting the game's
+- [ ] Which registers are shared, and which have copies (37 physical registers, but a program sees 17 or 18 at a time)
+- [ ] What a mode is, and privileged vs unprivileged
+- [ ] What the SPSR is for (the modes table mentions it, but nothing explains it)
+- [ ] What happens on entering and leaving a mode, using an IRQ as the example
+- [ ] Which modes matter on the GBA
+- [ ] Move the modes table into this section
+
 ## Status
 Early scaffolding: memory bus (`src/bus.rs`) and CPU register/mode state
 (`src/cpu.rs`) are in place. ARM/THUMB instruction decode and execution,

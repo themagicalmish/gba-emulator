@@ -5,18 +5,22 @@
 const LOGIC = (() => {
 // ------------------------------------------------------------------ geometry
 
-const BOUNDS = { x: 4, y: 14, w: 1862, h: 1232 };  // area shown by "Fit"
+const BOUNDS = { x: -330, y: 4, w: 2680, h: 1384 };  // area shown by "Fit"
 const CW = 140, CH = 28;                       // register cell
 const colX = (b) => 214 + b * 232;
 const rowY = (n) => (n < 8 ? 120 + n * 44 : n < 15 ? 594 + (n - 8) * 44 : 922);
 const trunkX = (b) => colX(b) - 30;            // ALU bus, left of each column
 const aX = (b) => colX(b) + CW + 18;           // A and B buses, right of each column
 const bX = (b) => colX(b) + CW + 34;
-const ALU_TOP = 64, ALU_RAIL = 492, BANK_RAIL = 522, TAG_Y = 540;
-const A_RAIL = 988, B_RAIL = 1010, RAIL_END = 1570;
+const ALU_RAIL = 492, BANK_RAIL = 522, TAG_Y = 540;
+const A_RAIL = 988, B_RAIL = 1010, A_END = 1960, B_END = 1990;
 const SPSR_Y = 1060, CPSR_Y = 1150, CPSR_X = 446, BIT = 33, CPSR_H = 34;
 const M_X = 1846, M_Y = CPSR_Y + CPSR_H + 26;
 const SEL = { x: 40, w: 84, y: 100, b: 954 };
+// Neighbouring blocks, and the route of the ALU's result back over the top.
+const BLOCK = { x: 2050, w: 230 }, LOOP_X = 2320, LOOP_Y = 26;
+const ALU_Y = 880, SHIFT_Y = 1060, MUL_Y = 725, WRITE_Y = 1190;  // middles of the blocks
+const ALU_ROUTE = [[BLOCK.x + BLOCK.w, ALU_Y], [LOOP_X, ALU_Y], [LOOP_X, LOOP_Y], [184, LOOP_Y]];
 const wordY = (n) => rowY(n) - 7;              // select line above each row
 
 // ------------------------------------------------------------------- helpers
@@ -54,7 +58,7 @@ function drawBuses() {
   hits(sel);
 
   const alu = coloured("alu", "ALU bus", "wr");
-  lines(alu, [[trunkX(0), ALU_TOP], [trunkX(0), 966], [120, 966], [120, 986]]);
+  lines(alu, [...ALU_ROUTE, [trunkX(0), 966], [120, 966], [120, 986]]);
   head(alu, 120, 986, "d");
   lines(alu, [[trunkX(0), ALU_RAIL], [trunkX(last), ALU_RAIL]]);
   joint(alu, trunkX(0), ALU_RAIL);
@@ -69,13 +73,13 @@ function drawBuses() {
       head(alu, colX(b), y, "r");
     }
   });
-  label(alu, trunkX(0) + 10, ALU_TOP + 12, "ALU bus, from the ALU");
+  label(alu, trunkX(0) + 10, 108, "ALU bus");
+  label(alu, 1180, LOOP_Y + 20, "ALU bus: results come back to the registers", "small mid");
   hits(alu);
 
   for (const [id, name, x, rail, off, cls] of [["a", "A bus", aX, A_RAIL, 9, "ra"], ["bb", "B bus", bX, B_RAIL, 19, "rb"]]) {
     const g = coloured(id, name, cls);
-    lines(g, [[x(0), rail], [RAIL_END, rail]]);
-    head(g, RAIL_END, rail, "r");
+    lines(g, [[x(0), rail], [id === "a" ? A_END : B_END, rail]]);
     BANKS.forEach((bank, b) => {
       lines(g, [[x(b), rowY(bank.regs[0]) + off], [x(b), rail]]);
       if (b) joint(g, x(b), rail);
@@ -85,7 +89,16 @@ function drawBuses() {
         if (n !== bank.regs[0]) joint(g, x(b), y);
       }
     });
-    label(g, RAIL_END + 8, rail + 5, id === "a" ? "A bus, to ALU, multiplier" : "B bus, to shifter, multiplier, store");
+    label(g, 1640, id === "a" ? rail - 7 : rail + 18, name);
+    // On to the blocks that use it.
+    const ends = id === "a" ? [MUL_Y - 14, ALU_Y] : [MUL_Y + 14, SHIFT_Y, WRITE_Y], at = id === "a" ? A_END : B_END;
+    lines(g, [[at, Math.min(rail, ...ends)], [at, Math.max(rail, ...ends)]]);
+    joint(g, at, rail);
+    for (const y of ends) {
+      lines(g, [[at, y], [BLOCK.x, y]]);
+      head(g, BLOCK.x, y, "r");
+      if (y !== Math.min(rail, ...ends) && y !== Math.max(rail, ...ends)) joint(g, at, y);
+    }
     hits(g);
   }
 
@@ -136,10 +149,10 @@ function drawSelect() {
   label(g, SEL.x + 12, 0, "Register select", "").setAttribute("transform", `translate(${SEL.x + 28} 560) rotate(-90) translate(${-SEL.x - 12} 0)`);
   for (const n of range(0, 15)) label(g, SEL.x + SEL.w - 8, wordY(n) + 5, n, "small mono end");
   const input = el("g");
-  lines(input, [[SEL.x + 42, 62], [SEL.x + 42, SEL.y]], "ctl");
-  head(input, SEL.x + 42, SEL.y, "d");
-  label(input, SEL.x - 28, 32, "Register numbers, from");
-  label(input, SEL.x - 28, 51, "the instruction decoder");
+  lines(input, [[-60, 500], [SEL.x, 500]], "ctl");
+  head(input, SEL.x, 500, "r");
+  label(input, -50, 472, "register", "small");
+  label(input, -50, 490, "numbers", "small");
 }
 
 function drawRegisters() {
@@ -199,15 +212,18 @@ function drawStatus() {
     label(root, CPSR_X + (31.5 - bit) * BIT, CPSR_Y - 6, bit, "small mono mid");
   }
 
-  const ext = el("g"), y0 = CPSR_Y + CPSR_H;
-  const flags = CPSR_X + 2 * BIT;
-  lines(ext, [[flags, y0 + 32], [flags, y0 + 2]]); head(ext, flags, y0 + 2, "u");
-  label(ext, flags, y0 + 51, "from the ALU and shifter", "small mid");
-  const irq = CPSR_X + 25 * BIT, t = CPSR_X + 26.5 * BIT;
-  lines(ext, [[irq, y0], [irq, y0 + 32]], "ctl"); head(ext, irq, y0 + 32, "d");
-  label(ext, irq + 4, y0 + 51, "to interrupt logic", "small end");
-  lines(ext, [[t, y0], [t, y0 + 32]], "ctl"); head(ext, t, y0 + 32, "d");
-  label(ext, t - 4, y0 + 51, "to instruction decoder", "small");
+  // Out of the bank to the other blocks, along the bottom.
+  const ext = el("g"), y0 = CPSR_Y + CPSR_H, flags = CPSR_X + 2 * BIT;
+  lines(ext, [[BLOCK.x + BLOCK.w, ALU_Y + 25], [LOOP_X - 15, ALU_Y + 25], [LOOP_X - 15, 1290], [flags, 1290], [flags, y0 + 2]]);
+  lines(ext, [[BLOCK.x + BLOCK.w, SHIFT_Y], [LOOP_X - 15, SHIFT_Y]]);
+  joint(ext, LOOP_X - 15, SHIFT_Y);
+  head(ext, flags, y0 + 2, "u");
+  label(ext, flags + 14, 1284, "new flags, from the ALU and shifter");
+  for (const [x, y, to, text] of [[CPSR_X + 26.5 * BIT, 1314, -160, "T: ARM or THUMB"], [CPSR_X + 25 * BIT, 1340, -180, "I and F: interrupts off"], [CPSR_X + 0.5 * BIT, 1366, -200, "flags, for conditions"]]) {
+    lines(ext, [[x, y0], [x, y], [to, y], [to, 620]], "ctl");
+    head(ext, to, 620, "u");
+    label(ext, -140, y - 6, text);
+  }
 }
 
 // The 16 registers and status registers a program can name, and which physical one each is.
@@ -226,7 +242,7 @@ function drawProgramView() {
   label(root, x0 + 2 * step + 16, 140 + 2 * 92 + 48, "Everything else is shared with User mode.", "small");
 }
 function updateProgramView(mode) {
-  root.querySelector("#program-title").textContent = `What a program sees in ${mode.name} mode`;
+  root.querySelector("#program-title").textContent = `ARM-state register set: what a program sees in ${mode.name} mode`;
   slots.forEach(({ g, name, physical }, i) => {
     const bank = i < 16 ? bankFor(i, mode.bank) : i === 17 ? mode.bank : 0;
     const id = i < 16 ? REGS.find((r) => r.n === i && r.b === bank).id : i === 17 && bank ? `spsr_${BANKS[bank].id}` : i === 17 ? "copy" : "M";
@@ -242,10 +258,10 @@ function updateProgramView(mode) {
 // Light up everything connected to one register.
 function drawPath({ n, b }) {
   const y = rowY(n), p = (points, cls) => el("path", { d: poly(points), class: `path ${cls}` }, overlay);
-  p(b ? [[trunkX(0), ALU_TOP], [trunkX(0), ALU_RAIL], [trunkX(b), ALU_RAIL], [trunkX(b), y + CH / 2], [colX(b), y + CH / 2]]
-      : [[trunkX(0), ALU_TOP], [trunkX(0), y + CH / 2], [colX(0), y + CH / 2]], "wr");
-  p([[colX(b) + CW, y + 9], [aX(b), y + 9], [aX(b), A_RAIL], [RAIL_END, A_RAIL]], "ra");
-  p([[colX(b) + CW, y + 19], [bX(b), y + 19], [bX(b), B_RAIL], [RAIL_END, B_RAIL]], "rb");
+  p(b ? [...ALU_ROUTE, [trunkX(0), ALU_RAIL], [trunkX(b), ALU_RAIL], [trunkX(b), y + CH / 2], [colX(b), y + CH / 2]]
+      : [...ALU_ROUTE, [trunkX(0), y + CH / 2], [colX(0), y + CH / 2]], "wr");
+  p([[colX(b) + CW, y + 9], [aX(b), y + 9], [aX(b), A_RAIL], [A_END, A_RAIL], [A_END, ALU_Y], [BLOCK.x, ALU_Y]], "ra");
+  p([[colX(b) + CW, y + 19], [bX(b), y + 19], [bX(b), B_RAIL], [B_END, B_RAIL], [B_END, SHIFT_Y], [BLOCK.x, SHIFT_Y]], "rb");
   p([[SEL.x + SEL.w, wordY(n)], [colX(b) + 12, wordY(n)], [colX(b) + 12, y]], "ctl st");
   if (n >= 8 && n <= 14) {
     const mid = CPSR_X + BIT * 29.5;
@@ -257,7 +273,27 @@ function drawPath({ n, b }) {
   }
 }
 
+// The box around the bank. It steps in at the bottom left, because the address register and
+// incrementer are separate parts of the CPU.
+function drawSurroundings() {
+  const g = part("regbank", "Register bank");
+  const d = "M24 84H1880V1262H330V970H24Z";
+  el("path", { d, class: "bankbox" }, g);
+  hit(g, d, 14);
+  label(g, colX(1), 72, "Register bank", "banktitle");
+  const { x, w } = BLOCK;
+  emptyBlock("xmul", x, MUL_Y - 45, w, 90, ["Multiplier"]);
+  emptyBlock("xalu", x, ALU_Y - 60, w, 120, ["ALU"]);
+  emptyBlock("xshift", x, SHIFT_Y - 45, w, 90, ["Barrel shifter"]);
+  emptyBlock("xwrite", x, WRITE_Y - 45, w, 90, ["Write data register"]);
+  emptyBlock("xctl", -310, 380, 250, 240, ["Instruction decoder", "and control"]);
+  // The shifter's result goes on to the ALU.
+  lines(root, [[x + w / 2, SHIFT_Y - 45], [x + w / 2, ALU_Y + 60]]);
+  head(root, x + w / 2, ALU_Y + 60, "u");
+}
+
 layer = root;
+drawSurroundings();
 drawBuses();
 drawPcLoop();
 overlay = el("g");

@@ -100,6 +100,19 @@ footer p { margin: 2px 0 0; max-width: 120ch; }
 .logic .on > .box { stroke: var(--accent); }
 .path { fill: none; stroke: var(--c); stroke-width: 2.6; pointer-events: none; }
 
+/* The bank's own outline, and the parts of the CPU around it */
+.bankbox { fill: none; stroke: var(--ink); stroke-width: calc(var(--thin) * 1.6); }
+.on > .bankbox, [data-id="regbank"]:hover > .bankbox { stroke: var(--accent); }
+.bundle { stroke-width: calc(var(--thin) * 3); }
+#map .banktitle { font-size: 44px; font-weight: 600; fill: var(--ink); }
+#map .logic .banktitle { font-size: 26px; fill: var(--ink); }
+#map .empty > .box { fill: var(--hover); stroke: var(--wire); stroke-dasharray: none; }
+#map .empty.on > .box { fill: var(--tint); stroke: var(--accent); }
+#map .blockname { font-size: 20px; fill: var(--ink); }
+#map .blocknote { font-size: 15px; fill: var(--muted); }
+#map .blockname.large { font-size: 36px; }
+#map .blocknote.large { font-size: 25px; }
+
 /* Registers the current mode cannot reach */
 .off .w, .off .f { --c: var(--faint); }
 #map .off text { fill: var(--faint); }
