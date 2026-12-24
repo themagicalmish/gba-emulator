@@ -50,6 +50,24 @@ A zoomable, interactive diagram of the CPU on GitHub Pages, for learning and for
 
 This needs a core with no window or file handling that can report what each step did; cover that in `core-loop.md`. Ship only self-written test programs, never a BIOS or commercial ROMs.
 
+### After the emulator works (ideas, not designed yet)
+In this order. Each step should be worth showing by itself, and the GBA without any of this stays the default and the accurate baseline.
+1. **CPU cache, one core:** add an optional cache to the emulated CPU and measure what it does to real games. The GBA has no CPU cache.
+   - Start with instructions read from cartridge ROM only. Caching RAM comes later, because DMA can leave stale data. Never cache hardware registers.
+   - Check that games behave the same with it on and off, apart from timing.
+   - Measure hit rate, cycles spent waiting for memory, busy cycles per frame, and which addresses miss most.
+   - Compare designs with recorded input, and by running one recorded list of memory accesses through each design.
+2. **Dual core, no caches:** a second ARM7TDMI that stays asleep until core 1 wakes it, so existing games run as before. Design wake-up, signalling and who goes first when both want memory. Run both cores in a repeatable order, so bugs can be replayed.
+3. **Two-core demo:** small self-written software that splits its work, such as a 3D scene with each core drawing half the screen. Existing games never use core 2, so this is what tests it.
+4. **Dual core with caches:** solve cache coherence, then run the demo on all four versions (one or two cores, with and without cache) and compare.
+5. **Port a real game:** profile an open-source or decompiled game, move one heavy, independent job to core 2, check it against the one-core version with recorded input, and compare the gain with Amdahl's law. Never commit a commercial game's code or assets.
+
+Separate from these, at any point once the emulator is accurate:
+- **Emulator performance:** profile the Rust code itself in real time (`perf`, flame graphs, benchmarks). The steps above are measured in emulated cycles instead.
+- **Other big projects:** a Nintendo DS emulator (ARM7TDMI plus an ARM9 with caches), or the CPU on an FPGA.
+
+To keep these possible, cover in `core-loop.md`: cycles counted per memory access, all memory accesses going through one place, CPU state with no globals, and optional reporting of what each step did (also needed by the live visualiser).
+
 ## Commands
 ```sh
 cargo build
