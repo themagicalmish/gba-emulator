@@ -9,7 +9,7 @@ This document outlines the high-level architecture of the Game Boy Advance (GBA)
     * **ARM State (32-bit):** High performance, standard 32-bit instructions.
     * **THUMB State (16-bit):** High code density, subset of 32-bit functionality.
 * **Pipeline:** 3-stage (Fetch, Decode, Execute). Note that $PC$ is typically 2 instructions ahead of the one being executed.
-* **Registers:** 16 general-purpose registers (R0-R15) plus CPSR/SPSR, with banked registers for different processor modes (System, IRQ, FIQ, Supervisor, Abort, Undefined).
+* **Registers:** 16 general-purpose registers (R0-R15) plus CPSR/SPSR, with banked registers for different processor modes (IRQ, FIQ, Supervisor, Abort, Undefined).
 
 ## 2. Memory Bus & Interconnects
 The GBA uses a 32-bit address bus. However, the data bus widths vary by region (8, 16, or 32-bit).

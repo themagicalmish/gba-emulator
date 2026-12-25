@@ -1,6 +1,6 @@
 # ARM7TDMI CPU
 
-The ARM7TDMI is a 32 bit CPU for the ARM/THUMB instruction sets which has the following registers:
+The ARM7TDMI is a 32-bit CPU for the ARM/THUMB instruction sets which has the following registers:
 - r0-r12 for general purpose
 - r13 Stack pointer (SP)
 - r14 Link register (LR)
@@ -9,7 +9,7 @@ The ARM7TDMI is a 32 bit CPU for the ARM/THUMB instruction sets which has the fo
 
 ## ARM-state register set
 
-A register is one of the most important pieces of circuitry that make up a CPU. The first ones that are important to understand are what is referred to as the ARM-state register set. These are the ones that programs can read and write to. Note that a register in the general sense is just a useful piece of circuitry for storing bits that is faster than memory, and there are other registers elsewhere in the CPU hardware. These registers are special since they are what programs actually see and use. 
+A register is one of the most important pieces of circuitry that make up a CPU. The first ones to understand are called the ARM-state register set. These are the ones that programs can read and write to. Note that a register in the general sense is just a useful piece of circuitry for storing bits that is faster than memory, and there are other registers elsewhere in the CPU hardware. These registers are special since they are what programs actually see and use.
 
 ![ARM-state register set: r0-r12, SP, LR, PC and the CPSR](images/registers.svg)
 
@@ -17,15 +17,15 @@ The registers that programs can actually read/write to are determined by the cur
 
 ### General Purpose
 
-These registers are used by programs to run computations. ARM instructions can use them freely to contain numbers, pointers, or whatever data they please. Most THUMB instructions can only use r0-r7. This is due to THUMB being a 16 bit instruction set rather than a 32 bit one.
+These registers are used by programs to run computations. ARM instructions can use them freely to contain numbers, pointers, or whatever data they please. Most THUMB instructions can only use r0-r7. This is due to THUMB being a 16-bit instruction set rather than a 32-bit one.
 
 ### Stack Pointer
 
-This register points to the location in memory of the top of the stack - where we keep memory for running programs. The stack consists of saved return addresses, registers and local variables and grows downwards in memory. This means pushing something to the stack decreases the address in SP. 
+This register points to the location in memory of the top of the stack - where we keep memory for running programs. The stack consists of saved return addresses, registers and local variables and grows downwards in memory. This means pushing something to the stack decreases the address in SP.
 
 ### Link Register
 
-This register holds the return address of where to continue once a function finishes. This means that for leaf calls (functions that do not have any call to a function within them), they can use this address which is already in a CPU register. Otherwise, they would have to use the stack pointer to find the return address which was pushed to the stack, which would involve memory operations and be slower. The register is populated by the call itself, before the function starts running. 
+This register holds the return address of where to continue once a function finishes. This means that for leaf calls (functions that do not have any call to a function within them), they can use this address which is already in a CPU register. Otherwise, they would have to use the stack pointer to find the return address which was pushed to the stack, which would involve memory operations and be slower. The register is populated by the call itself, before the function starts running.
 
 ### Program Counter
 
@@ -55,7 +55,7 @@ The CPU is always in exactly one mode, which is set by the bottom 5 bits of the 
 
 ### Privilege
 
-Modes exist to protect the CPU from buggy or malicious programs taking over the machine. Therefore there are usually at least two modes: privileged and unprivileged. Privileged mode is usually given to the operating system, which has the ability to do anything. Unprivileged mode is usually a user space program, which can only do specific things.
+Modes exist to protect the CPU from buggy or malicious programs taking over the machine. Therefore there are usually at least two modes: privileged and unprivileged. Privileged mode is usually given to the operating system, which has the ability to do anything. Unprivileged mode is usually for user space programs, which can only do specific things.
 
 If unprivileged code needs to do something privileged, it will need to temporarily jump to some privileged code and let that handle it. This is referred to as a system call.
 
@@ -65,7 +65,7 @@ Each mode does not necessarily see the same set of registers. Rather than there 
 
 This means it is important to remember that when swapping modes, a particular register may or may not refer to the same physical hardware as just before in the previous mode.
 
-R13 (stack pointer) and r14 (link register) are among the registers that are "banked", i.e. some modes have separate physical hardware for these registers. These registers need banking when swapping modes because they tell us where the stack is in memory and which address to return to - these are things which are separate for all modes except for user/system which share the same r13 and r14 hardware.
+R13 (stack pointer) and r14 (link register) are among the registers that are "banked", i.e. some modes have separate physical hardware for these registers. These registers need banking when swapping modes because they tell us where the stack is in memory and which address to return to - these are things which are separate for all modes except for User/System which share the same r13 and r14 hardware.
 
 To illustrate why it is important to have multiple hardware instances of these two registers, consider the following scenarios:
 
@@ -90,7 +90,7 @@ To avoid this, the interrupt has a separate mode with a separate LR, and instead
 
 To avoid this, the interrupt has a separate mode with a separate SP, and instead of overwriting the user space SP with the interrupt's one, it uses its own private SP.
 
-Note that the only modes that share r13 and r14 are user mode and system mode. This is because no exceptions exist that can take us into system mode or user mode. Therefore, it is always the responsibility of the privileged code doing the switch to look after r13 and r14 here, rather than the hardware.
+Note that the only modes that share r13 and r14 are User mode and System mode. This is because no exceptions exist that can take us into System mode or User mode. Therefore, it is always the responsibility of the privileged code doing the switch to look after r13 and r14 here, rather than the hardware.
 
 | Mode | CPSR bits 4-0 | Entered when | Registers it has its own copy of |
 |---|---|---|---|
@@ -113,11 +113,39 @@ This is necessary for the same reason we need separate LR and SP registers for i
 1. Conceptually, the CPSR is the current state of the CPU, so having multiple of these is confusing.
 2. The mode itself is stored in this register, so if there are multiple CPSRs, it becomes unclear what mode the CPU is currently in.
 
-All modes but user and system have an SPSR, as user and system are the only modes that exceptions cannot enter.
+All modes but User and System have an SPSR, as User and System are the only modes that exceptions cannot enter.
 
 ### Modes on the GBA
 
-<!-- TODO: which modes will we actually see, and when? -->
+#### User
+
+User mode is for normal programs that we don't want to have full control over the CPU. They cannot turn interrupts off, and they cannot change the mode and keep running their own code. The only way out of User mode is an exception, for example, `SWI`, the syscall instruction. This protects the system from a misbehaving user space program as it does not allow the user space program to choose the instructions that run once the CPU is privileged.
+
+#### System
+
+System mode is identical to User mode aside from permissions. It uses the exact same registers, but is able to change the mode and disable interrupts whenever it likes. No exception enters here, so privileged code from one of the modes below must enter it.
+
+On the GBA, the BIOS swaps to System mode just before starting the game. System mode suits the GBA since there is just one game that runs on it at a time, and there is no operating system.
+
+#### IRQ
+
+<!-- TODO: what kinds of things cause a normal interrupt on the GBA? -->
+
+#### FIQ
+
+<!-- TODO: what makes it faster than IRQ (see its registers in the table)? Why does the GBA not use it? -->
+
+#### Supervisor
+
+<!-- TODO: when does the CPU enter it? What does a game use SWI for? -->
+
+#### Abort
+
+<!-- TODO: what is it for? Why does it never happen on the GBA? -->
+
+#### Undefined
+
+<!-- TODO: what causes it? What would it usually mean if a game ended up here? -->
 
 ## Exceptions
 
