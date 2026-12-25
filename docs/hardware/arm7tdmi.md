@@ -90,6 +90,8 @@ To avoid this, the interrupt has a separate mode with a separate LR, and instead
 
 To avoid this, the interrupt has a separate mode with a separate SP, and instead of overwriting the user space SP with the interrupt's one, it uses its own private SP.
 
+Note that the only modes that share r13 and r14 are user mode and system mode. This is because no exceptions exist that can take us into system mode or user mode. Therefore, it is always the responsibility of the privileged code doing the switch to look after r13 and r14 here, rather than the hardware.
+
 | Mode | CPSR bits 4-0 | Entered when | Registers it has its own copy of |
 |---|---|---|---|
 | User | `10000` | Running normal code, unprivileged | None |
