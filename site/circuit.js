@@ -32,10 +32,10 @@ const ADDR = { x: -570, w: 190, node: -490 };  // address register
 const HOLD = { x: -678, w: 102, in: -582 };    // the latch between it and the incrementer
 const FEED = 62.6;                             // height of the wires that run underneath a row
 const INCR = { x: -326, w: 180 };              // incrementer
-const PSR_X = END + 2130, CPSR_W = 210, PSR_W = 130;
+const PSR_X = END + 2310, CPSR_W = 210, PSR_W = 130;
 const psrX = (b) => PSR_X + (b ? CPSR_W + 20 + (b - 1) * PSR_W : 0);
 const SAVE = 10, RESTORE = 20;                 // heights of the wires between the CPSR and SPSRs
-const BOUNDS = { x: -1230, y: -90, w: psrX(5) + PSR_W + 60 + 1230, h: BOTTOM + 810 };
+const BOUNDS = { x: -1470, y: -90, w: psrX(5) + PSR_W + 60 + 1470, h: BOTTOM + 1110 };
 // The rest of the datapath sits beside the registers, in the order of the floorplan, so each
 // bus wire runs straight on into it. Every wire is drawn: none are merged into thick lines.
 const BLOCK_W = 190;
@@ -43,9 +43,12 @@ const BLOCKS = { mul: END + 170, alu: END + 410, shift: END + 650, write: END + 
 const FETCH_W = 400, PIN_X = END + 1600;       // pipeline and read data block, and the data pins
 const DATA = 38;                               // height of the data pin wires inside a row
 const BITS = range(0, 31);
+// Memory, outside the CPU, and the wires down to it from each address pin and data pin.
+const MEM = { x: -980, y: BOTTOM + 760, w: PIN_X + 290 + 980, h: 230 };
+const addressX = (bit) => -750 - bit * 6, dataX = (bit) => PIN_X + 60 + bit * 6;
 const BIT_NAMES = { 31: "N", 30: "Z", 29: "C", 28: "V", 7: "I", 6: "F", 5: "T" };
 const FIELD = (bit) => BIT_NAMES[bit] || (bit < 5 ? "M" : "R");
-const CTL = { x: -1200, y: 270, w: 600, h: 630 };  // instruction decoder and control
+const CTL = { x: -1440, y: 270, w: 840, h: 630 };  // instruction decoder and control
 // The lines out of the mode decoder. A banked column listens to one of them.
 const BANK_LINES = [
   ["User / System", (b) => b === 0], ["not FIQ", (b) => b !== 1],
@@ -314,18 +317,25 @@ function drawBuses() {
   fill(layer, BITS.map((i) => arrow(xalu + 100, rowY(i) + 54, "l")).join(""), "plain");
   // The data pins: out of the write data register, and in to the pipeline and read data block.
   const data = part("data", "Data pins");
-  bus(data, (y) => line([write + 130, y + 46], [write + 130, y + DATA], [PIN_X, y + DATA]) + line([fetch + 130, y + DATA], [fetch + 130, y + 54]), "plain");
+  bus(data, (y, bit) => line([write + 130, y + 46], [write + 130, y + DATA], [dataX(bit), y + DATA], [dataX(bit), MEM.y]) + line([fetch + 130, y + DATA], [fetch + 130, y + 54]), "plain");
   fill(data, BITS.map((i) => dot(fetch + 130, rowY(i) + DATA) + arrow(fetch + 130, rowY(i) + 54, "d")
+    + arrow(dataX(i), MEM.y, "d", 5) + arrow(dataX(i), MEM.y - 14, "u", 5)   // both ways
     + arrow(PIN_X, rowY(i) + DATA, "r") + arrow(fetch + FETCH_W + 12, rowY(i) + DATA, "l")).join(""), "plain");
   for (const i of BITS) {
     label(data, fetch + FETCH_W + 24, rowY(i) + DATA - 1.5, `D${i}`, "tiny");
     label(data, PIN_X + 34, rowY(i) + 55, i, "num mid");
   }
   label(data, PIN_X, BOTTOM + 38, "Data pins", "side mid");
+  label(data, PIN_X + 44, MEM.y - 30, "data, to and from memory", "side end");
+  // The address pins: from the address register down to memory.
+  const pins = part("apins", "Address pins"), out = ADDR.node - 206;
+  bus(pins, (y, bit) => line([out, y + NODE], [addressX(bit), y + NODE], [addressX(bit), MEM.y]), "plain");
+  fill(pins, BITS.map((i) => arrow(addressX(i), MEM.y, "d", 5)).join(""), "plain");
+  label(pins, addressX(0) + 16, MEM.y - 30, "addresses, to memory", "side");
   // Instructions to the decoder: down, under everything else, and up into the control block.
   const instr = part("xfetch", "Instructions to the decoder");
   for (const i of BITS) {
-    const x = fetch + 45 + i * 10, under = BOTTOM + 410 + i * 8, up = -930 - i * 8;
+    const x = fetch + 45 + i * 10, under = BOTTOM + 410 + i * 8, up = -1160 - i * 8;
     const d = line([x, BOTTOM + 6], [x, under], [up, under], [up, CTL.y + CTL.h]);
     wire(instr, d, "plain");
     hit(instr, d);
@@ -432,7 +442,7 @@ function drawAddressRegister() {
     // To the pins, passing under the latch that feeds the incrementer.
     out += line([n - 58, q], [n - 206, q]);
     pins += arrow(n - 206, q, "l");
-    label(g, n - 230, y + 58, i, "num mid");
+    label(g, n - 230, y + 47, i, "num mid");
   }
   wire(g, store, "st");
   inverters(g, tri, pair, "st");
@@ -552,7 +562,7 @@ function drawStatus() {
   fill(layer, dot(BLOCKS.shift + 165, rowY(29) + 30), "plain");
   const links = [...[31, 30, 29, 28, 7, 6, 5].map((bit) => [bit, true]), ...[7, 6, 5, 4, 3, 2, 1, 0].map((bit) => [bit, false])];
   links.forEach(([bit, out], k) => {
-    const y = rowY(bit) + (out ? FEED : 30), x = PSR_X - 64 - k * 8, under = BOTTOM + 124 + k * 8, up = -790 - k * 8;
+    const y = rowY(bit) + (out ? FEED : 30), x = PSR_X - 64 - k * 8, under = BOTTOM + 124 + k * 8, up = -1020 - k * 8;
     const d = line([PSR_X, y], [x, y], [x, under], [up, under], [up, CTL.y + CTL.h]);
     wire(layer, d, "plain");
     fill(layer, out ? arrow(up, CTL.y + CTL.h, "u") : arrow(PSR_X, y, "r"), "plain");
@@ -611,6 +621,7 @@ function drawSurroundings() {
   }
   emptyBlock("xfetch", BLOCKS.fetch, top, FETCH_W, BOTTOM + 6 - top, ["Instruction pipeline", "Read data register", "Thumb controller"], "large", 160);
   emptyBlock("xctl", CTL.x, CTL.y, CTL.w, CTL.h, ["Instruction", "decoder", "and control"], "large");
+  emptyBlock("xmem", MEM.x, MEM.y, MEM.w, MEM.h, ["Memory", "outside the CPU"], "large");
 }
 
 const circuitRoot = el("g", { class: "view circuit" });

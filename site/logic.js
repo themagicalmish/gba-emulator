@@ -5,7 +5,7 @@
 const LOGIC = (() => {
 // ------------------------------------------------------------------ geometry
 
-const BOUNDS = { x: -330, y: 4, w: 2850, h: 1500 };  // area shown by "Fit"
+const BOUNDS = { x: -330, y: 4, w: 3010, h: 1520 };  // area shown by "Fit"
 const CW = 140, CH = 28;                       // register cell
 const colX = (b) => 214 + b * 232;
 const rowY = (n) => (n < 8 ? 120 + n * 44 : n < 15 ? 594 + (n - 8) * 44 : 922);
@@ -21,6 +21,7 @@ const SEL = { x: 40, w: 84, y: 100, b: 954 };
 const BLOCK = { x: 2050, w: 230 }, LOOP_X = 2320, LOOP_Y = 26;
 const ALU_Y = 880, SHIFT_Y = 1060, MUL_Y = 725, WRITE_Y = 1190, FETCH_Y = 1410;  // middles of the blocks
 const ALU_ROUTE = [[BLOCK.x + BLOCK.w, ALU_Y], [LOOP_X, ALU_Y], [LOOP_X, LOOP_Y], [184, LOOP_Y]];
+const MEM = { x: 2460, y: 1230, w: 200, h: 160 };  // outside the CPU
 const wordY = (n) => rowY(n) - 7;              // select line above each row
 
 // ------------------------------------------------------------------- helpers
@@ -138,8 +139,14 @@ function drawPcLoop() {
 
   const out = el("g");
   lines(out, [[120, 1020], [120, 1068]]); head(out, 120, 1068, "d");
-  lines(out, [[40, 1004], [12, 1004]]); head(out, 12, 1004, "l");
-  label(out, 12, 1040, "A[31:0]");
+  // The address pins, around the bottom to memory.
+  const pins = part("apins", "Address pins"), mid = MEM.x + MEM.w / 2, foot = MEM.y + MEM.h;
+  lines(pins, [[40, 1004], [0, 1004], [0, 1130], [240, 1130], [240, 1496], [mid, 1496], [mid, foot]]);
+  head(pins, 12, 1004, "l");
+  head(pins, mid, foot, "u");
+  label(pins, 12, 1040, "A[31:0]");
+  label(pins, 256, 1490, "addresses, to memory");
+  hits(pins);
 
   for (const [id, name, y] of [["addr", "Address register", 988], ["incr", "Address incrementer", 1070]]) {
     const g = part(id, name);
@@ -306,13 +313,14 @@ function drawSurroundings() {
   const data = part("data", "Data pins"), right = x + w, bend = LOOP_X + 40, pinY = 1310;
   lines(data, [[right, WRITE_Y], [bend, WRITE_Y], [bend, FETCH_Y], [right, FETCH_Y]]);
   head(data, right, FETCH_Y, "l");
-  lines(data, [[bend, pinY], [bend + 70, pinY]]);
+  lines(data, [[bend, pinY], [MEM.x, pinY]]);
   joint(data, bend, pinY);
-  head(data, bend + 70, pinY, "r");
+  head(data, MEM.x, pinY, "r");
   head(data, bend + 8, pinY, "l");
-  label(data, bend + 78, pinY + 5, "D[31:0]");
+  label(data, bend + 18, pinY - 10, "D[31:0]");
   hits(data);
   emptyBlock("xctl", -310, 380, 250, 240, ["Instruction decoder", "and control"]);
+  emptyBlock("xmem", MEM.x, MEM.y, MEM.w, MEM.h, ["Memory", "outside the CPU"]);
   // The shifter's result goes on to the ALU.
   lines(root, [[x + w / 2, SHIFT_Y - 45], [x + w / 2, ALU_Y + 60]]);
   head(root, x + w / 2, ALU_Y + 60, "u");

@@ -45,8 +45,9 @@ For each section, the agent teaches the topic and asks questions, Hamish writes 
 ### CPU visualiser (idea, not designed yet)
 A zoomable, interactive diagram of the CPU on GitHub Pages, for learning and for the portfolio. Hamish sketches the layout; the agent builds the page.
 1. **Static map:** registers, shifter, ALU, buses and pipeline, with explanations or doc links. The register bank is done, in `site/`. Add the other parts as their doc sections are written.
-2. **Scripted playback:** step through prepared instructions and watch values move between parts.
-3. **Live:** the Rust core compiled to WebAssembly, showing its real state after each step. Movement along wires is an animation of what the instruction did, not a signal-level simulation.
+   - **Memory** is one empty box for now. After the buses and memory cycles sections, split it into the GBA's memories, each with its address range, bus width and speed. In the circuit view it stays a box, because it is outside the CPU.
+2. **Scripted playback:** step through prepared instructions and watch values move between parts, including an `LDR` going out to memory and back.
+3. **Live:** the Rust core compiled to WebAssembly, showing its real state after each step. Movement along wires is an animation of what the instruction did, not a signal-level simulation. Could include a heat map of memory accesses.
 
 This needs a core with no window or file handling that can report what each step did; cover that in `core-loop.md`. Ship only self-written test programs, never a BIOS or commercial ROMs.
 

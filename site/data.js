@@ -108,6 +108,8 @@ const INFO = {
   xwrite: ["Write data register (not covered yet)", "Holds a value from the B bus on its way out to memory through the data pins, for store instructions.", "TRM Figure 1-3"],
   xfetch: ["Instruction pipeline, read data register and Thumb controller (not covered yet)", "Where everything from memory enters the CPU. Instructions wait here for their turn and then go to the decoder. Loaded data, and constants inside instructions, go onto the B bus. The Thumb controller handles 16-bit THUMB instructions. ARM draws all three as one box, so this map does too.", "TRM Figure 1-3, 1.1.1. One wire per instruction bit to the decoder is an assumption"],
   data: ["Data pins: D[31:0]", "The CPU's 32 connections to memory for instructions and data. They work in both directions: the write data register drives them for a store, and the pipeline and read data block takes what arrives for a fetch or a load.", "TRM Figure 1-3"],
+  apins: ["Address pins: A[31:0]", "The CPU's 32 address connections to memory. The address register drives them, for instructions as well as data. They only go one way: the CPU always chooses the address.", "TRM Figure 1-3"],
+  xmem: ["Memory (not covered yet)", "Outside the CPU. The CPU sends an address, and memory takes or returns the data. On the GBA this is several separate memories and the hardware registers, and some only connect to 16 of the data wires. They are one box for now. The signals for read or write, size and waiting are not drawn yet.", "TRM Figure 1-3 for the pins, GBATEK"],
   xctl: ["Instruction decoder and control (not covered yet)", "Works out what each instruction needs and sends the register numbers to the bank. It uses the flags to decide whether an instruction runs, T to choose ARM or THUMB, and I and F to decide whether to accept interrupts. Its control signals to the other blocks are not drawn yet, and the debug hardware is left out of this map.", "TRM Figure 1-3, 2.7"],
   N: ["CPSR bit 31: N", "Negative. A copy of the top bit of the result.", "TRM 2.7.1, GBATEK"],
   Z: ["CPSR bit 30: Z", "Zero. Set when the result was 0.", "TRM 2.7.1, GBATEK"],
@@ -159,7 +161,7 @@ function emptyBlock(id, x, y, w, h, names, size = "", textHeight = h) {
   const g = part(id, INFO[id][0]);
   g.classList.add("empty");
   el("rect", { x, y, width: w, height: h, rx: 6, class: "box" }, g);
-  const rows = [...names, "not covered yet"], step = size ? 38 : 24;
+  const rows = [...names, "not covered yet"], step = size ? 42 : 24;
   rows.forEach((text, i) => el("text", { x: x + w / 2, y: y + textHeight / 2 + (i - (rows.length - 1) / 2) * step + step / 3,
     class: `mid ${i < names.length ? "blockname" : "blocknote"} ${size}` }, g, text));
 }
