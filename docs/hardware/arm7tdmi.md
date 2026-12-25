@@ -129,7 +129,24 @@ On the GBA, the BIOS swaps to System mode just before starting the game. System 
 
 #### IRQ
 
-<!-- TODO: what kinds of things cause a normal interrupt on the GBA? -->
+IRQ stands for interrupt request. This is essential for hardware that needs to send a signal to the CPU on some external event. Otherwise, the program would have to constantly check what is going on in hardware.
+
+IRQ mode is the mode the CPU switches to when such an interrupt is triggered. If IRQ is the event, IRQ mode is where the CPU handles it. The mode has its own LR, SP and SPSR to ensure that the interrupted program's LR, SP and CPSR are safe.
+
+An example:
+1. A program is running in System mode, and some hardware sends an IRQ.
+2. If the CPSR's I bit is 0, the CPU accepts it. Otherwise, the request waits.
+3. The CPU switches to IRQ mode and jumps to a fixed address in the BIOS.
+4. The BIOS saves a few registers, then calls the program's own handler.
+5. The handler deals with the event, and then the CPU goes back to exactly where the program was.
+
+On the GBA, the following hardware can trigger an IRQ:
+- Screen
+- Timers
+- DMA
+- Buttons
+- Link cable
+- Cartridge
 
 #### FIQ
 
