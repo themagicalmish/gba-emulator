@@ -36,6 +36,11 @@ main.dragging { cursor: grabbing; }
 #map > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 #map > svg.hidden { visibility: hidden; }
 #map.swapping > svg { transition: opacity .2s, visibility .2s; }
+/* Names that stay at the edges of the circuit when zoomed in */
+#pins { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#pins span { position: absolute; left: 0; top: 0; padding: 1px 5px; border-radius: 4px; white-space: nowrap; background: var(--bg); border: 1px solid var(--hair); font: 11.5px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--ink); }
+#pins .off { color: var(--wire); }
+#pins .on { color: var(--accent); background: var(--tint); border-color: var(--accent); }
 #swap { position: absolute; right: 20px; bottom: 14px; padding: 6px 10px; color: var(--ink); background: var(--bg); border: 1px solid var(--hair); }
 #swap:hover { border-color: var(--accent); }
 kbd { font: 11px ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--muted); border: 1px solid var(--hair); border-radius: 3px; padding: 0 4px; margin-left: 8px; }
@@ -92,6 +97,9 @@ footer p { margin: 2px 0 0; max-width: 100ch; }
 .pair, .names, #map .close .sym { display: none; }
 #map .close :is(.pair, .names) { display: inline; }
 #map .names text { font-size: 3px; fill: var(--c); pointer-events: none; }
+.edge { fill: none; stroke: var(--ink); stroke-width: 1.4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.off > .edge { stroke: var(--faint); }
+.on > .edge { stroke: var(--accent); stroke-width: 2; }
 [data-id] { cursor: pointer; }
 .reg:hover > .bg { fill: var(--hover); }
 .on > .bg, .on > .box { fill: var(--tint); }

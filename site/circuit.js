@@ -149,6 +149,8 @@ function drawColumn(r) {
     if (pc) { wire(g, d.pc, "pc"); inverters(g, d.pcTri, d.pcPair, "pc"); fill(g, d.dpc, "pc"); }
   }
   if (pc) wire(g, line([x - 46, LOAD.out], [x - 46, BOTTOM - 20]), "pc en");
+  // The same outline as the register's box in the logic view.
+  el("rect", { x: pc ? x - 52 : x + 5, y: TOP - 4, width: pc ? CW + 50 : CW - 7, height: BOTTOM - TOP + 8, rx: 4, class: "edge" }, g);
 
   // Decoders. The first gate picks the column: its register number, its mode and the decoder's
   // enable. The second lets that through only during the right clock phase.
@@ -692,8 +694,25 @@ function cellAndNext(at, y, pair) {
   const x = COLS[first].x - (COLS[first].n === 15 ? 58 : 0);
   return { x, y, w: last.x + CW - x, h: RH };
 }
+// Names that stay on screen while any of their part does. Each covers an area, and is only needed
+// once its own label on the map, which ends at `from`, has gone off the top.
+// Parts labelled only at the bottom have a `top` instead, and wear their name there until then.
+const pinned = [
+  ...COLS.map((r) => ({ id: r.id, text: r.id, x: r.n === 15 ? r.x - 52 : r.x, w: r.n === 15 ? CW + 52 : CW, from: 150, to: BOTTOM })),
+  ...BANKS.map((bank, b) => ({ id: b ? `spsr_${bank.id}` : "M", text: b ? `SPSR_${bank.id}` : "CPSR", x: psrX(b), w: b ? PSR_W : CPSR_W, from: TOP - 15, to: BOTTOM })),
+  ...[["xmul", "Multiplier"], ["xalu", "ALU"], ["xshift", "Barrel shifter"], ["xwrite", "Write data"], ["xfetch", "Instruction pipeline"]]
+    .map(([id, text]) => ({ id, text, x: BLOCKS[id.slice(1)], w: id === "xfetch" ? FETCH_W : BLOCK_W, from: TOP - 60, to: BOTTOM })),
+  { id: "hold", text: "Latch", x: HOLD.x, w: HOLD.w, top: TOP - 30, to: BOTTOM },
+  { id: "addr", text: "Address register", x: ADDR.x, w: ADDR.w, top: TOP - 30, to: BOTTOM },
+  { id: "incr", text: "Incrementer", x: INCR.x, w: INCR.w, top: TOP - 30, to: BOTTOM },
+];
+// Names for rows, kept at the left edge in the same way.
+const pinnedRows = [
+  ...BANDS.map(({ name, y }) => ({ text: name, y: y + 88, x: -480, to: END })),
+  ...BITS.map((bit) => ({ text: `bit ${bit}`, y: rowY(bit) + RH / 2, x: ADDR.x - 126, to: psrX(5) + PSR_W })),
+];
 // What the logic view needs to draw every part in the same place.
 const geometry = { COLS, CW, RH, END, TOP, BOTTOM, rowY, ALU, ABUS, BBUS, INC, NODE, FEED, DATA, MODE_Y, BANDS,
   ADDR, INCR, BLOCKS, BLOCK_W, FETCH_W, CTL, MEM, XINT, PINS, PSR_X, CPSR_W, PSR_W, psrX, addressX, dataX, bankPath };
-return { bounds: BOUNDS, info: INFO, render, areaOf, geometry };
+return { bounds: BOUNDS, info: INFO, render, areaOf, pinned, pinnedRows, geometry };
 })();

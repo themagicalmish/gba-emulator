@@ -45,8 +45,35 @@ function applyView() {
   layers.logic.style.setProperty("--line", Math.max(1.5 / k, 4));
   layers.circuit.classList.toggle("near", k > 0.8);
   layers.circuit.classList.toggle("close", k > 2.6);
+  placePins(share, width);
   const front = share < 0.5 ? "logic" : "circuit";
   if (front !== state.front) { state.front = front; describe(); }
+}
+// Keep the names of the columns and rows in view at the edges of the circuit.
+const makePin = (pin) => {
+  const e = document.createElement("span");
+  e.textContent = pin.text;
+  if (pin.id) e.dataset.pin = pin.id;
+  byId("pins").append(e);
+  return { ...pin, e, shown: null };
+};
+const columnPins = CIRCUIT.pinned.map(makePin), rowPins = CIRCUIT.pinnedRows.map(makePin);
+function placePins(share, width) {
+  byId("pins").style.opacity = share;
+  const { x, y, k } = view, bottom = y + size().height / k;
+  const show = (pin, on, left, top) => {
+    if (on !== pin.shown) pin.e.hidden = !(pin.shown = on);
+    if (on) pin.e.style.transform = `translate(${left}px, ${top}px) translate(${pin.id ? "-50%, 0" : "0, -50%"})`;
+  };
+  for (const pin of columnPins) {
+    // In the middle of whatever part of the column can be seen, if it fits.
+    const left = Math.max(0, (pin.x - x) * k), right = Math.min(width, (pin.x + pin.w - x) * k);
+    const near = pin.top === undefined ? y > pin.from : pin.top < bottom, top = pin.top === undefined ? 6 : Math.max(6, (pin.top - y) * k - 10);
+    show(pin, share > 0 && near && y < pin.to && right - left > pin.text.length * 7 + 8, (left + right) / 2, top);
+  }
+  for (const pin of rowPins) {
+    show(pin, share > 0 && k > 0.4 && x > pin.x && x < pin.to && pin.y > y + 34 / k && pin.y < bottom - 12 / k, 6, (pin.y - y) * k);
+  }
 }
 // The view that shows an area, with some space around it.
 function around(area, space = 1) {
@@ -178,6 +205,11 @@ function render() {
     const own = name === "logic" ? LOGIC_PART[id] || id : id;
     svg.dataset.focus = name === "logic" && id === "st" ? "" : FOCUS[id] || "";
     for (const g of svg.querySelectorAll("[data-id]")) g.classList.toggle("on", g.dataset.id === own);
+  }
+  for (const { id: own, e } of columnPins) {
+    const reg = REGS.find((r) => r.id === own), bank = BANKS.findIndex((b) => own === `spsr_${b.id}`);
+    e.classList.toggle("on", own === id);
+    e.classList.toggle("off", reg ? bankFor(reg.n, mode.bank) !== reg.b : bank > 0 && bank !== mode.bank);
   }
   renderProgram(mode, id);
   describe();
