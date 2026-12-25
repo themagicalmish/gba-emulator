@@ -15,16 +15,6 @@ A register is one of the most important pieces of circuitry that make up a CPU. 
 
 The registers that programs can actually read/write to are determined by the current CPU mode.
 
-| Mode | CPSR bits 4-0 | Entered when | Registers it has its own copy of |
-|---|---|---|---|
-| User | `10000` | Running normal code, unprivileged | None |
-| System | `11111` | Running normal code, privileged | None (shares User's) |
-| IRQ | `10010` | A normal interrupt arrives | r13, r14, SPSR |
-| FIQ | `10001` | A fast interrupt arrives | r8-r14, SPSR |
-| Supervisor | `10011` | Reset, or a program runs `SWI` | r13, r14, SPSR |
-| Abort | `10111` | A memory access is rejected | r13, r14, SPSR |
-| Undefined | `11011` | An unrecognised instruction is executed | r13, r14, SPSR |
-
 ### General Purpose
 
 These registers are used by programs to run computations. ARM instructions can use them freely to contain numbers, pointers, or whatever data they please. Most THUMB instructions can only use r0-r7. This is due to THUMB being a 16 bit instruction set rather than a 32 bit one.
@@ -57,3 +47,60 @@ The CPSR describes the state of the CPU right now. Most of its bits are unused. 
 | 5 | T | 0 = ARM state, 1 = THUMB state |
 | 4-0 | Mode | Which mode the CPU is in, such as User, System or IRQ |
 
+## Modes
+
+A mode is a state the CPU can be in which determines two things: what programs can see, and what physical hardware names refer to. For example, depending on the mode, r13 refers to different hardware. Therefore, for the r0-r15 registers, there are actually more than 16 physical registers that these names can refer to depending on the mode.
+
+The CPU is always in exactly one mode, which is set by the bottom 5 bits of the CPSR.
+
+### Privilege
+
+Modes exist to protect the CPU from buggy or malicious programs taking over the machine. Therefore there are usually at least two modes: privileged and unprivileged. Privileged mode is usually given to the operating system, which has the ability to do anything. Unprivileged mode is usually a user space program, which can only do specific things.
+
+If unprivileged code needs to do something privileged, it will need to temporarily jump to some privileged code and let that handle it. This is referred to as a system call.
+
+### Banked Registers
+
+Each mode does not necessarily see the same set of registers. Rather than there being 17 registers (r0-r15, CPSR), there are actually 37 physical registers!
+
+This means it is important to remember that when swapping modes, a particular register may or may not refer to the same physical hardware as just before in the previous mode.
+
+<!-- TODO: why do r13 and r14 need banking? -->
+
+| Mode | CPSR bits 4-0 | Entered when | Registers it has its own copy of |
+|---|---|---|---|
+| User | `10000` | Running normal code, unprivileged | None |
+| System | `11111` | Running normal code, privileged | None (shares User's) |
+| IRQ | `10010` | A normal interrupt arrives | r13, r14, SPSR |
+| FIQ | `10001` | A fast interrupt arrives | r8-r14, SPSR |
+| Supervisor | `10011` | Reset, or a program runs `SWI` | r13, r14, SPSR |
+| Abort | `10111` | A memory access is rejected | r13, r14, SPSR |
+| Undefined | `11011` | An unrecognised instruction is executed | r13, r14, SPSR |
+
+### Saved Program Status Register
+
+<!-- TODO: what does it hold? Why do User and System not have one? -->
+
+### Modes on the GBA
+
+<!-- TODO: which modes will we actually see, and when? -->
+
+## Exceptions
+
+<!-- TODO: what is an exception? What are the different kinds? -->
+
+### Entering an Exception
+
+<!-- TODO: what does the hardware do by itself when an IRQ arrives? -->
+
+### Handling an Exception
+
+<!-- TODO: what must the handler save before it does anything, and where? -->
+
+### Returning from an Exception
+
+<!-- TODO: what has to be put back, and how? -->
+
+### Interrupts on the GBA
+
+<!-- TODO: what does the BIOS do before and after the game's handler? -->
