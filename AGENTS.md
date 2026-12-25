@@ -38,7 +38,16 @@ Docs are written in this order. `docs/hardware/` describes how the GBA works; `d
 1. `docs/hardware/arm7tdmi.md`, only what the core loop needs: registers, ALU and barrel shifter, buses, pipeline, memory cycles, interrupts.
 2. `docs/design/core-loop.md`: who owns the clock, how accesses are charged, when events fire.
 3. More of `arm7tdmi.md`: modes and banked registers, instruction sets, flag and shifter details, memory access details, exceptions in full.
-4. `docs/design/cpu.md`, then CPU implementation.
+4. `docs/design/cpu.md`, then CPU implementation, with just enough memory to run test ROMs.
+
+Once Modes is written, build one small slice early: a short registers section in `cpu.md`, then the registers and bank swapping in code.
+
+After the CPU, take one part at a time: hardware doc, design doc, code, then review and testing. Don't document every part up front.
+1. Memory in full.
+2. The simplest graphics mode and a window, for a first picture.
+3. Interrupts, input, timers and DMA.
+4. The rest of graphics.
+5. Saving, then sound.
 
 For each section, the agent teaches the topic and asks questions, Hamish writes it, and the agent reviews it.
 
