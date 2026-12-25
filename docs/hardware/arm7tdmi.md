@@ -173,7 +173,13 @@ The GBA never uses FIQ as nothing on the chip is wired to it. All hardware is co
 
 #### Supervisor
 
-<!-- TODO: when does the CPU enter it? What does a game use SWI for? -->
+This is the CPU's mode for trusted system code. On a computer, this would be the operating system's kernel. A user space program is unprivileged, so it can use the `SWI` instruction to jump into this mode which can run privileged code. When this happens, the system code can do its job and then return to the user space program.
+
+This mode is also where the CPU starts when powering on. This is because the first code that runs must set up the machine, and thus needs full control of the CPU.
+
+It has its own SP, LR and SPSR to ensure it can safely return to the program that called it.
+
+On the GBA, the system code is [the BIOS](#the-gba-bios), and games use `SWI` to call its functions, such as division.
 
 #### Abort
 
