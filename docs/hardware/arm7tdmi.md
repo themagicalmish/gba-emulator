@@ -65,7 +65,30 @@ Each mode does not necessarily see the same set of registers. Rather than there 
 
 This means it is important to remember that when swapping modes, a particular register may or may not refer to the same physical hardware as just before in the previous mode.
 
-<!-- TODO: why do r13 and r14 need banking? -->
+R13 (stack pointer) and r14 (link register) are among the registers that are "banked", i.e. some modes have separate physical hardware for these registers. These registers need banking when swapping modes because they tell us where the stack is in memory and which address to return to - these are things which are separate for all modes except for user/system which share the same r13 and r14 hardware.
+
+To illustrate why it is important to have multiple hardware instances of these two registers, consider the following scenarios:
+
+Imagine there is only one r14 and one r13.
+
+**r14 (LR):**
+
+1. Some user space code calls a function, and r14 is filled with a return address which says "go back to line 50 of the code". This is a leaf function, so the assembly here has not pushed the return address to the stack. We are completely dependent on using the link register to return from this function.
+2. Partway through that function, say, at line 200, an interrupt happens.
+3. The CPU needs to remember where to return to after handling the interrupt, so it puts "line 200" into r14.
+4. Now, "line 50" has been wiped out.
+5. The interrupt finishes, we return to line 200 and move on. At the end of the function, rather than correctly returning to line 50, we return to line 200 and repeat the same instructions forever.
+
+To avoid this, the interrupt has a separate mode with a separate LR, and instead of overwriting the user space LR with the interrupt's return address, it uses its own private LR.
+
+**r13 (SP):**
+
+1. Some user space code is running and r13 points to that program's stack.
+2. An interrupt arrives. The interrupt code needs to use a register like r0, but the user space has values in there, so it must save them to the stack first.
+3. It could use the user space SP value, but a bug in the user space program may have left it pointing somewhere wrong. This is an important case to consider since some exceptions happen because of errors. If the stack pointer is pointing to, for example, the interrupt's own instructions it is about to execute, then saving to the stack will corrupt the interrupt code itself.
+4. It could instead point r13 at its own new stack, but this overwrites the user space stack pointer. When we go back to the user space program, it will have lost its stack.
+
+To avoid this, the interrupt has a separate mode with a separate SP, and instead of overwriting the user space SP with the interrupt's one, it uses its own private SP.
 
 | Mode | CPSR bits 4-0 | Entered when | Registers it has its own copy of |
 |---|---|---|---|
