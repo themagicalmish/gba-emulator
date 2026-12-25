@@ -23,7 +23,7 @@ Detailed technical documentation for this repository:
 * [`docs/hardware/memory-map.md`](docs/hardware/memory-map.md): Reference for the 32-bit address space and wait states.
 
 ## CPU Map
-[Open the CPU map](https://themagicalmish.github.io/gba-emulator/), a zoomable circuit of the ARM7TDMI register bank: every bit of every register, down to the transistors. ARM has not published the ARM7TDMI's own cell circuit, so it uses the documented ARM1/ARM2 one, which may differ. Clock phases and the PC's extra connections follow the ARM1. Parts in dashed outlines are typical circuits standing in for unpublished ones. A second view shows the same registers as a block diagram, and **Both** puts them side by side: click a part in one to see it in the other. The source is in `site/`. It has no build step or dependencies.
+[Open the CPU map](https://themagicalmish.github.io/gba-emulator/), a zoomable map of the ARM7TDMI, with the register bank drawn as a full circuit: every bit of every register, down to the transistors. ARM has not published the ARM7TDMI's own cell circuit, so it uses the documented ARM1/ARM2 one, which may differ. Clock phases and the PC's extra connections follow the ARM1. Parts in dashed outlines are typical circuits standing in for unpublished ones. It starts as a block diagram and turns into the circuit as you zoom in. Both are drawn on the same layout, so pressing C swaps between them on the spot. The source is in `site/`. It has no build step or dependencies.
 
 ## TODO
 Next up: finish the `## Modes` section in [`docs/hardware/arm7tdmi.md`](docs/hardware/arm7tdmi.md), then `## Exceptions`, before the ALU. Points to cover:

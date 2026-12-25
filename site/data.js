@@ -140,33 +140,36 @@ const LOGIC_INFO = {
   sel: ["Register select", "Turns the register numbers in an instruction into signals that connect the right rows to the buses. Drawn once here, but writing, reading to A and reading to B each have their own. The circuit view shows all three.", "Logical model, not published in the TRM"],
 };
 
-// How the selected part of the logic view relates to the circuit beside it.
+// What the selected part turns into in the circuit.
 const COMPARE = {
-  st: "Each register in the logic view holds 32 of these loops, one per bit.",
-  alu: "The one ALU bus line in the logic view is 32 wires, one per bit.",
-  a: "The one A bus line in the logic view is 32 wires, one per bit.",
-  bb: "The one B bus line in the logic view is 32 wires, one per bit.",
-  pc: "Each PC path line in the logic view is 32 wires, one per bit.",
-  addr: "The one box in the logic view is 32 rows like this, one per bit.",
-  incr: "The one box in the logic view is 32 rows like this, one per bit.",
-  sel: "The one box in the logic view is these three decoders.",
-  bank: "The one dashed line in the logic view is seven wires, from this decoder.",
-  copy: "The arrows in the logic view are 24 wires: save and restore, for 12 bits.",
-  regbank: "The same 37 registers. Rows in the logic view are columns here.",
-  data: "The one data line in the logic view is 32 wires, D0 to D31.",
-  apins: "The one address line in the logic view is 32 wires, A0 to A31.",
-  M: "The five mode boxes in the logic view are five of these cells.",
-  R: "Nothing is stored here in either view.",
+  st: "32 of these loops per register, one per bit.",
+  alu: "32 separate wires, one per bit.",
+  a: "32 separate wires, one per bit.",
+  bb: "32 separate wires, one per bit.",
+  pc: "32 separate wires for each line, one per bit.",
+  addr: "32 rows, one per bit.",
+  incr: "32 rows, one per bit.",
+  sel: "three decoders, one each for writing, reading to A and reading to B.",
+  bank: "seven wires, from the mode decoder to the columns.",
+  copy: "24 wires, to save and restore 12 bits.",
+  regbank: "31 columns of 32 cells, and the status registers.",
+  data: "32 separate wires, D0 to D31.",
+  apins: "32 separate wires, A0 to A31.",
+  M: "five cells, one per bit.",
+  R: "nothing is stored here.",
+  hold: "only drawn there, not in the logic view.",
+  load: "only drawn there, not in the logic view.",
+  pre: "only drawn there, not in the logic view.",
+  xmem: "not drawn, because it is outside the CPU.",
+  xint: "not drawn, because it is outside the CPU.",
 };
 function compare(id) {
   if (COMPARE[id]) return COMPARE[id];
-  if (REGS.some((r) => r.id === id)) return `The one ${id} box in the logic view is 32 of these cells, one per bit.`;
-  if (id.startsWith("spsr_")) return "The one box in the logic view is 12 of these cells, one per bit in use.";
-  if ("NZCVIFT".includes(id)) return `The ${id} box in the logic view is this one cell.`;
-  if (["hold", "load", "pre"].includes(id)) return "Only drawn in the circuit view.";
-  if (id === "xmem" || id === "xint") return "Outside the CPU, so its circuit is not drawn.";
-  if (id.startsWith("x")) return "The circuit inside this block is not drawn yet.";
-  return "One wire in both views.";
+  if (REGS.some((r) => r.id === id)) return "32 cells, one per bit.";
+  if (id.startsWith("spsr_")) return "12 cells, one per bit in use.";
+  if ("NZCVIFT".includes(id)) return "one cell.";
+  if (id.startsWith("x")) return "not drawn yet.";
+  return "one wire.";
 }
 
 // --------------------------------------------------------------- svg helpers
@@ -187,7 +190,11 @@ const arrow = (x, y, dir, s = 7) => ({ r: `M${x - s} ${y - s / 2}L${x} ${y}L${x 
 const wire = (g, d, cls) => el("path", { d, class: `w ${cls}` }, g);
 const fill = (g, d, cls) => el("path", { d, class: `f ${cls}` }, g);
 // A clickable part of the map. Its data-id is the entry it opens.
-const part = (id, name, parent = layer) => el("g", { "data-id": id, tabindex: 0, role: "button", "aria-label": name }, parent);
+function part(id, name, parent = layer) {
+  const g = el("g", { "data-id": id, tabindex: 0, role: "button", "aria-label": name }, parent);
+  el("title", {}, g, name);                    // shown when hovering
+  return g;
+}
 const hit = (g, d, width = 7) => el("path", { d, class: "hit", "stroke-width": width }, g);
 // Another part of the CPU, left empty until its section is written.
 function emptyBlock(id, x, y, w, h, names, size = "", textHeight = h) {

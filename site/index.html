@@ -3,56 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ARM7TDMI registers</title>
-<meta name="description" content="The ARM7TDMI register bank as a circuit: every bit of every register, zoomable down to the transistors.">
+<title>ARM7TDMI map</title>
+<meta name="description" content="The ARM7TDMI CPU as a map: a block diagram that turns into its circuit as you zoom in, down to the transistors.">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1>ARM7TDMI registers</h1>
+  <h1>ARM7TDMI</h1>
   <div id="views" role="group" aria-label="View">
-    <button type="button" data-view="circuit">Circuit</button>
+    <button type="button" data-view="auto" title="Logic from far away, circuit close up">Auto</button>
     <button type="button" data-view="logic">Logic</button>
-    <button type="button" data-view="both">Both</button>
+    <button type="button" data-view="circuit">Circuit</button>
   </div>
   <div id="modes" role="group" aria-label="CPU mode"></div>
   <div id="paths" role="group" aria-label="Highlight"></div>
+  <div id="zoom" role="group" aria-label="Zoom">
+    <button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
+    <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+    <button type="button" data-zoom="cell">Close-up</button>
+    <button type="button" data-zoom="fit">Fit</button>
+  </div>
 </header>
-<main id="map" data-focus="">
-  <section class="pane hidden" id="logic-pane" aria-label="Logic">
-    <div class="bar">
-      <h2>Logic</h2>
-      <div class="zoom" role="group" aria-label="Logic zoom">
-        <button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
-        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
-        <button type="button" data-zoom="fit">Fit</button>
-      </div>
-    </div>
-    <svg id="logic" role="group" aria-label="Register bank block diagram"></svg>
-  </section>
-  <div id="divider" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize" aria-valuemin="20" aria-valuemax="80"></div>
-  <section class="pane" id="circuit-pane" aria-label="Circuit">
-    <div class="bar">
-      <h2>Circuit</h2>
-      <p id="note"></p>
-      <div class="zoom" role="group" aria-label="Circuit zoom">
-        <button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
-        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
-        <button type="button" data-zoom="cell">Close-up</button>
-        <button type="button" data-zoom="whole">Whole part</button>
-        <button type="button" data-zoom="fit">Fit</button>
-      </div>
-    </div>
-    <svg id="circuit" role="group" aria-label="Register bank circuit"></svg>
-  </section>
+<main id="map">
+  <svg id="logic" role="group" aria-label="CPU block diagram"></svg>
+  <svg id="circuit" role="group" aria-label="CPU circuit"></svg>
+  <button type="button" id="swap"><span></span><kbd>C</kbd></button>
   <noscript>This map needs JavaScript to draw itself.</noscript>
 </main>
-<footer aria-live="polite">
-  <h2 id="name"></h2>
-  <p id="text"></p>
-  <p id="source"></p>
+<footer>
+  <div aria-live="polite">
+    <div id="heading"><h2 id="name"></h2><p id="note"></p></div>
+    <p id="text"></p>
+    <p id="source"></p>
+  </div>
+  <section id="program" aria-labelledby="program-title">
+    <h2 id="program-title"></h2>
+    <div id="slots"></div>
+  </section>
 </footer>
 <script src="data.js"></script>
 <script src="circuit.js"></script>

@@ -20,6 +20,7 @@ body {
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 20px; }
 h1 { font-size: 14px; font-weight: 600; margin: 0; }
 #views, #modes, #paths { display: flex; flex-wrap: wrap; gap: 2px; }
+#zoom { margin-left: auto; display: flex; gap: 2px; }
 button {
   font: inherit; color: var(--muted); background: none; border: 0; border-radius: 5px;
   padding: 4px 7px; cursor: pointer;
@@ -29,34 +30,35 @@ button[aria-pressed="true"] { color: var(--accent); background: var(--tint); }
 :focus { outline: none; }
 button:focus-visible { outline: 2px solid var(--accent); }
 
-main { flex: 1; min-height: 0; border-block: 1px solid var(--hair); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-.pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.pane.hidden, #divider { display: none; }
-.bar { display: flex; align-items: center; gap: 12px; height: 44px; flex: none; padding: 3px 13px 3px 20px; }
-.bar h2 { font-size: 13px; font-weight: 600; margin: 0; }
-.bar p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.zoom { margin-left: auto; display: flex; flex: none; gap: 2px; }
+main { position: relative; flex: 1; min-height: 0; overflow: hidden; border-block: 1px solid var(--hair); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+main.dragging { cursor: grabbing; }
+/* The two drawings lie exactly on top of each other */
+#map > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#map > svg.hidden { visibility: hidden; }
+#map.swapping > svg { transition: opacity .2s, visibility .2s; }
+#swap { position: absolute; right: 20px; bottom: 14px; padding: 6px 10px; color: var(--ink); background: var(--bg); border: 1px solid var(--hair); }
+#swap:hover { border-color: var(--accent); }
+kbd { font: 11px ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--muted); border: 1px solid var(--hair); border-radius: 3px; padding: 0 4px; margin-left: 8px; }
+@media (prefers-reduced-motion: reduce) { #map.swapping > svg { transition: none; } }
 
-/* Both drawings side by side, or stacked on a narrow screen */
-[data-view="both"] main { grid-template-columns: minmax(0, var(--split)) 9px minmax(0, 1fr); }
-[data-view="both"] #divider { display: block; cursor: col-resize; touch-action: none; background: linear-gradient(var(--hair), var(--hair)) center / 1px 100% no-repeat; }
-#divider:is(:hover, :focus-visible) { background-image: linear-gradient(var(--accent), var(--accent)); background-size: 3px 100%; }
-@media (max-width: 900px) {
-  [data-view="both"] main { grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); }
-  [data-view="both"] #divider { display: none; }
-  [data-view="both"] #circuit-pane .bar { flex-wrap: wrap; height: auto; gap: 0 12px; }
-  [data-view="both"] #note { order: 1; width: 100%; padding-bottom: 4px; }
-  [data-view="both"] #circuit-pane { border-top: 1px solid var(--hair); }
-}
-#map svg { display: block; width: 100%; flex: 1; min-height: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-#map svg.dragging { cursor: grabbing; }
-
-footer { padding: 10px 20px 12px; min-height: 146px; }
-@media (max-width: 700px) { footer { min-height: 230px; } }
+footer { display: flex; justify-content: space-between; gap: 40px; padding: 10px 20px 12px; min-height: 172px; }
 footer h2 { font-size: 14px; font-weight: 600; margin: 0; }
-footer p { margin: 2px 0 0; max-width: 120ch; }
+footer p { margin: 2px 0 0; max-width: 100ch; }
+#heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+#note { margin: 0; color: var(--muted); }
 #source { color: var(--muted); font-size: 12px; }
 #source a { color: inherit; }
+#program { flex: none; }
+#slots { display: grid; grid-template-columns: repeat(9, 68px); gap: 4px; margin-top: 6px; }
+#slots button { display: grid; padding: 3px 0; line-height: 1.35; text-align: center; color: var(--ink); border: 1px solid var(--hair); }
+#slots b { font-weight: 500; }
+#slots :is(b, span) { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 11.5px; }
+#slots span { color: var(--muted); font-size: 10.5px; }
+#slots .own { border-color: var(--md); }
+#slots .own span { color: var(--md); }
+#slots button[aria-pressed="true"] { background: var(--tint); border-color: var(--accent); }
+@media (max-width: 1250px) { #program { display: none; } }
+@media (max-width: 700px) { footer { min-height: 270px; } }
 
 #paths button::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--c); }
 
@@ -84,7 +86,7 @@ footer p { margin: 2px 0 0; max-width: 120ch; }
 .bg { fill: transparent; }
 .frame { fill: none; pointer-events: none; }
 .box { fill: var(--bg); stroke: var(--c, var(--ink)); stroke-width: var(--thin); }
-.ghost { stroke: var(--hair); fill: none; }
+.ghost { stroke: var(--hair); fill: none; pointer-events: all; }
 .typ { stroke: var(--muted); stroke-width: var(--thin); stroke-dasharray: 10 7; }
 #map .io { font-size: 21px; }
 .pair, .names, #map .close .sym { display: none; }
@@ -96,33 +98,31 @@ footer p { margin: 2px 0 0; max-width: 120ch; }
 .on > .en, .live { stroke-width: calc(var(--thin) * 2.2); }
 [data-id]:focus-visible > .bg, [data-id]:focus-visible > .box { stroke: var(--accent); stroke-width: 6; }
 
-/* Logic view: grey wires, with the selected register's own path in colour */
-#map .logic text { font-size: 16px; fill: var(--ink); }
-#map .logic .small { font-size: 14.5px; fill: var(--muted); }
-#map .logic .title { font-size: 20px; font-weight: 600; }
+/* Logic view. Sizes are in map units, about five to a pixel when fitted to the screen. */
+#map .logic text { font-size: 60px; fill: var(--ink); pointer-events: none; }
+#map .logic .title { font-size: 72px; font-weight: 600; }
+#map .logic .note { font-size: 44px; fill: var(--muted); }
 #map .logic .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-#map .logic .mbit, #map .logic .live text { fill: var(--md); }
-.logic :is(.w, .f) { --c: var(--wire); }
-.logic .w { stroke-width: 1.4; }
-.logic .ctl { stroke-dasharray: 4 3; }
-.logic .box { stroke: var(--ink); stroke-width: 1.2; }
-.logic .ghost { stroke: var(--wire); stroke-dasharray: 3 3; }
-.logic .tick { stroke: var(--hair); }
-.logic .tag { fill: var(--bg); }
-.logic .own .box { stroke: var(--md); }
-#map .logic .own .small { fill: var(--md); }
-.logic { --c: var(--ink); }
-#map .logic .on > :is(.w, .f) { --c: inherit; }
-.logic .on > .w { stroke-width: 2.4; }
-.logic [data-id]:hover > .box { stroke: var(--accent); }
-.logic .on > .box { stroke: var(--accent); }
-.path { fill: none; stroke: var(--c); stroke-width: 2.6; pointer-events: none; }
+#map .logic .bit { font-size: 50px; }
+#map .logic .mbit { fill: var(--md); }
+#map .logic .buslabel { font-size: 46px; font-weight: 600; fill: var(--c); }
+#map .logic .note.pc { fill: var(--c); }
+.logic .w { stroke-width: var(--line); }
+.logic .ctl { stroke-dasharray: 22 14; }
+.logic .box { stroke: var(--ink); stroke-width: var(--line); }
+.logic .ghost { stroke: var(--wire); stroke-dasharray: 16 14; }
+.logic .tick { stroke: var(--hair); stroke-width: var(--line); }
+.logic .plain { --c: var(--wire); }
+.logic .on > .w { stroke-width: calc(var(--line) * 2); }
+.logic .on > .plain { --c: var(--ink); }
+.logic [data-id]:hover > .box, .logic .on > .box { stroke: var(--accent); }
+.path { fill: none; stroke: var(--c); stroke-width: calc(var(--line) * 2.4); pointer-events: none; }
 
 /* The bank's own outline, and the parts of the CPU around it */
 .bankbox { fill: none; stroke: var(--ink); stroke-width: calc(var(--thin) * 1.6); }
 .on > .bankbox, [data-id="regbank"]:hover > .bankbox { stroke: var(--accent); }
 #map .banktitle { font-size: 44px; font-weight: 600; fill: var(--ink); }
-#map .logic .banktitle { font-size: 26px; fill: var(--ink); }
+.logic .bankbox { stroke-width: var(--line); }
 #map .empty > .box { fill: var(--hover); stroke: var(--wire); stroke-dasharray: none; }
 #map .empty.on > .box { fill: var(--tint); stroke: var(--accent); }
 #map .blockname { font-size: 20px; fill: var(--ink); }
@@ -133,14 +133,14 @@ footer p { margin: 2px 0 0; max-width: 120ch; }
 /* Registers the current mode cannot reach */
 .off .w, .off .f { --c: var(--faint); }
 #map .off text { fill: var(--faint); }
-.off .box { stroke: var(--faint); }
+#map .off .box { stroke: var(--faint); }
 
 /* One signal path picked out */
-#map:not([data-focus=""]) :is(.w, .f) { --c: var(--faint); }
-#map[data-focus="st"] .st { --c: var(--ink); }
-#map[data-focus="wr"] .wr { --c: var(--wr); }
-#map[data-focus="ra"] .ra { --c: var(--ra); }
-#map[data-focus="rb"] .rb { --c: var(--rb); }
-#map[data-focus="pc"] .pc { --c: var(--pc); }
-#map[data-focus="md"] .md { --c: var(--md); }
-#map:not([data-focus=""]) .off :is(.w, .f) { --c: var(--faint); }
+#map svg:not([data-focus=""]) :is(.w, .f) { --c: var(--faint); }
+#map svg[data-focus="st"] .st { --c: var(--ink); }
+#map svg[data-focus="wr"] .wr { --c: var(--wr); }
+#map svg[data-focus="ra"] .ra { --c: var(--ra); }
+#map svg[data-focus="rb"] .rb { --c: var(--rb); }
+#map svg[data-focus="pc"] .pc { --c: var(--pc); }
+#map svg[data-focus="md"] .md { --c: var(--md); }
+#map svg:not([data-focus=""]) .off :is(.w, .f) { --c: var(--faint); }

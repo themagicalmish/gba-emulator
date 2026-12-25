@@ -47,6 +47,11 @@ const BITS = range(0, 31);
 const MEM = { x: -980, y: BOTTOM + 760, w: PIN_X + 290 + 980, h: 230 };
 const addressX = (bit) => -750 - bit * 6, dataX = (bit) => PIN_X + 60 + bit * 6;
 const BIT_NAMES = { 31: "N", 30: "Z", 29: "C", 28: "V", 7: "I", 6: "F", 5: "T" };
+const XINT = { x: -1440, y: -80, w: 400, h: 170 };  // interrupt controller
+const PINS = [                                 // the inputs that interrupt or reset the CPU
+  { id: "nirq", text: "nIRQ", x: -1240, from: 90 }, { id: "nfiq", text: "nFIQ", x: -1010, from: 150 },
+  { id: "nreset", text: "nRESET", x: -830, from: 150 }, { id: "abort", text: "ABORT", x: -645, from: 150 },
+];
 const FIELD = (bit) => BIT_NAMES[bit] || (bit < 5 ? "M" : "R");
 const CTL = { x: -1440, y: 270, w: 840, h: 630 };  // instruction decoder and control
 // The lines out of the mode decoder. A banked column listens to one of them.
@@ -604,14 +609,14 @@ function drawNames(r) {
   }
 }
 
-// The outline of the bank, in two parts, and the blocks it connects to. The first part steps in
-// at the bottom left, because the address register and incrementer are separate.
+// The outline of the bank, in two parts. The first part steps in at the bottom left, because the
+// address register and incrementer are separate.
+const bankPath = `M-490 -14H${END + 112}V${BOTTOM + 92}H-86V857H-490ZM${PSR_X - 430} 256H${psrX(5) + PSR_W + 24}V${BOTTOM + 92}H${PSR_X - 430}Z`;
 function drawSurroundings() {
   const g = part("regbank", "Register bank");
-  const x0 = PSR_X - 430, x1 = psrX(5) + PSR_W + 24;
-  const d = `M-490 -14H${END + 112}V${BOTTOM + 92}H-86V857H-490ZM${x0} 256H${x1}V${BOTTOM + 92}H${x0}Z`;
-  el("path", { d, class: "bankbox" }, g);
-  hit(g, d, 24);
+  const x0 = PSR_X - 430;
+  el("path", { d: bankPath, class: "bankbox" }, g);
+  hit(g, bankPath, 24);
   label(g, -480, -34, "Register bank", "banktitle");
   label(g, x0 + 20, 316, "Register bank:", "banktitle");
   label(g, x0 + 20, 366, "status registers", "banktitle");
@@ -622,8 +627,8 @@ function drawSurroundings() {
   emptyBlock("xfetch", BLOCKS.fetch, top, FETCH_W, BOTTOM + 6 - top, ["Instruction pipeline", "Read data register", "Thumb controller"], "large", 160);
   emptyBlock("xctl", CTL.x, CTL.y, CTL.w, CTL.h, ["Instruction", "decoder", "and control"], "large");
   // The inputs that interrupt or reset the CPU. Only nIRQ comes from another block.
-  emptyBlock("xint", CTL.x, -80, 400, 170, ["Interrupt controller", "outside the CPU"], "large");
-  for (const [id, text, x, from] of [["nirq", "nIRQ", CTL.x + 200, 90], ["nfiq", "nFIQ", -970, 150], ["nreset", "nRESET", -830, 150], ["abort", "ABORT", -690, 150]]) {
+  emptyBlock("xint", XINT.x, XINT.y, XINT.w, XINT.h, ["Interrupt controller", "outside the CPU"], "large");
+  for (const { id, text, x, from } of PINS) {
     const pin = part(id, INFO[id][0]), d = line([x, from], [x, CTL.y]);
     wire(pin, d, "plain");
     hit(pin, d, 24);
@@ -645,44 +650,39 @@ drawPcPath();
 drawStatus();
 layer = null;
 
-function render(mode, id, reg) {
+function render(mode, reg) {
   for (const w of circuitRoot.querySelectorAll("[data-line]")) w.classList.toggle("live", BANK_LINES[w.dataset.line][1](mode.bank));
   drawNames(reg);
 }
-// Where to look for a part: a close-up of a typical piece of it, or all of it.
-// Buses and decoders are shown at the column of the register `regId`.
+// A close-up of a typical piece of a part. Buses and decoders use the column of register `regId`.
 const BIT_SHOWN = 15;
-function areaOf(id, regId, whole) {
-  const y = rowY(BIT_SHOWN), height = BOTTOM - TOP;
-  const rows = (x, w) => (whole ? { x, y: TOP - 30, w, h: height + 90 } : { x, y, w, h: RH });
-  const cell = ({ n, x }) => ({ x: n === 15 ? x - 58 : x, w: n === 15 ? CW + 58 : CW });
-  const blockTop = TOP - 170, block = (x, w) => ({ x, y: blockTop, w, h: BOTTOM + 6 - blockTop });
+function areaOf(id, regId) {
+  const y = rowY(BIT_SHOWN), top = TOP - 170;
   const at = COLS.findIndex((r) => r.id === (COLS.some((c) => c.id === id) ? id : regId)), column = COLS[at];
-  if (column.id === id) return whole ? { ...cell(column), y: MODE_Y - 100, h: BOTTOM - MODE_Y + 180 } : { ...cell(column), y, h: RH };
+  if (column.id === id) return cellAndNext(at, y, false);
   const spsr = BANKS.findIndex((b) => id === `spsr_${b.id}`);
-  if (spsr > 0) return whole ? { x: psrX(spsr), y: TOP - 80, w: PSR_W, h: height + 100 } : { x: psrX(spsr), y: rowY(31), w: PSR_W, h: RH };
+  if (spsr > 0) return { x: psrX(spsr), y: rowY(31), w: PSR_W, h: RH };
   const bits = BITS.filter((i) => FIELD(i) === id);
   if (bits.length) return { x: PSR_X, y: rowY(Math.max(...bits)), w: CPSR_W, h: bits.length * RH };
-  if (BLOCKS[id.slice(1)]) return id === "xfetch" ? block(BLOCKS.fetch, FETCH_W) : block(BLOCKS[id.slice(1)], BLOCK_W);
+  if (BLOCKS[id.slice(1)]) return { x: BLOCKS[id.slice(1)], y: top, w: id === "xfetch" ? FETCH_W : BLOCK_W, h: BOTTOM + 6 - top };
   switch (id) {
     case "st": return cellAndNext(at, y, false);
-    case "alu": case "a": case "bb":
-      return whole ? { x: 0, y: TOP - 30, w: PIN_X, h: height + 60 } : cellAndNext(at, y, true);
-    case "pc": return whole ? { x: ADDR.x, y: TOP - 40, w: CW - ADDR.x, h: height + 100 } : { x: ADDR.x, y, w: CW - ADDR.x, h: RH * 2 };
-    case "addr": return rows(ADDR.x, ADDR.w);
-    case "hold": return rows(HOLD.x, HOLD.w);
-    case "incr": return rows(INCR.x, INCR.w);
-    case "pre": return whole ? rows(END + 28, 58) : { x: END + 10, y, w: 94, h: RH };
+    case "alu": case "a": case "bb": return cellAndNext(at, y, true);
+    case "pc": return { x: ADDR.x, y, w: CW - ADDR.x, h: RH * 2 };
+    case "addr": return { x: ADDR.x, y, w: ADDR.w, h: RH };
+    case "hold": return { x: HOLD.x, y, w: HOLD.w, h: RH };
+    case "incr": return { x: INCR.x, y, w: INCR.w, h: RH };
+    case "pre": return { x: END + 10, y, w: 94, h: RH };
     case "load": return { x: -610, y: 845, w: 570, h: TOP - 845 };
-    case "sel": return whole ? { x: -190, y: 270, w: END + 220, h: 620 } : { x: column.x - 10, y: 275, w: CW + 20, h: 600 };
-    case "bank": return whole ? { x: 0, y: MODE_Y - 20, w: PSR_X + 610, h: 520 } : { x: PSR_X - 60, y: 268, w: 666, h: 380 };
-    case "copy": return whole ? { x: PSR_X, y: TOP - 80, w: psrX(5) + PSR_W - PSR_X, h: height + 100 } : { x: PSR_X, y: rowY(31), w: psrX(1) + PSR_W - PSR_X, h: RH };
-    case "data": return whole ? { x: PIN_X - 60, y: TOP - 20, w: 330, h: MEM.y - TOP + 60 } : { x: PIN_X - 60, y, w: 320, h: RH * 3 };
-    case "apins": return whole ? { x: -970, y: TOP - 20, w: 290, h: MEM.y - TOP + 60 } : { x: -970, y, w: 290, h: RH * 3 };
+    case "sel": return { x: column.x - 10, y: 275, w: CW + 20, h: 600 };
+    case "bank": return { x: PSR_X - 60, y: 268, w: 666, h: 380 };
+    case "copy": return { x: PSR_X, y: rowY(31), w: psrX(1) + PSR_W - PSR_X, h: RH };
+    case "data": return { x: PIN_X - 60, y, w: 320, h: RH * 3 };
+    case "apins": return { x: -970, y, w: 290, h: RH * 3 };
     case "xctl": return CTL;
     case "xmem": return MEM;
-    case "xint": return { x: CTL.x, y: -80, w: 400, h: 170 };
-    case "nirq": case "nfiq": case "nreset": case "abort": return { x: CTL.x, y: -80, w: CTL.w, h: CTL.y + 160 };
+    case "xint": return XINT;
+    case "nirq": case "nfiq": case "nreset": case "abort": return { x: CTL.x, y: XINT.y, w: CTL.w, h: CTL.y + 160 };
   }
   return BOUNDS;                               // the register bank
 }
@@ -692,5 +692,8 @@ function cellAndNext(at, y, pair) {
   const x = COLS[first].x - (COLS[first].n === 15 ? 58 : 0);
   return { x, y, w: last.x + CW - x, h: RH };
 }
-return { root: circuitRoot, bounds: BOUNDS, info: INFO, render, areaOf };
+// What the logic view needs to draw every part in the same place.
+const geometry = { COLS, CW, RH, END, TOP, BOTTOM, rowY, ALU, ABUS, BBUS, INC, NODE, FEED, DATA, MODE_Y, BANDS,
+  ADDR, INCR, BLOCKS, BLOCK_W, FETCH_W, CTL, MEM, XINT, PINS, PSR_X, CPSR_W, PSR_W, psrX, addressX, dataX, bankPath };
+return { bounds: BOUNDS, info: INFO, render, areaOf, geometry };
 })();
