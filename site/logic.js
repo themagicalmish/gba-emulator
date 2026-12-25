@@ -227,6 +227,7 @@ function drawStatus() {
   field("R", 27, 8);
   for (const bit of [7, 6, 5]) field(BIT_NAMES[bit], bit, bit);
   field("M", 4, 0);
+  box(root, PSR_X + 2, TOP + 1, CPSR_W - 4, BOTTOM - TOP - 2, "whole");  // one outline round them all
 
   // The flags come straight across from the ALU. The rest runs underneath, to and from control.
   const link = (id, name, also) => part(id, name, { also, tab: -1 });

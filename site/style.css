@@ -134,6 +134,7 @@ footer p { margin: 2px 0 0; max-width: 100ch; }
 .logic .w { stroke-width: var(--line); }
 .logic .ctl { stroke-dasharray: 0 calc(var(--line) * 2.4px); stroke-linecap: round; }  /* dots: dashes mean a stand-in circuit */
 .logic .box { stroke: var(--ink); stroke-width: var(--line); }
+.logic .whole { fill: none; pointer-events: none; }
 .logic .ghost { stroke: var(--hair); }
 .logic .tick { stroke: var(--hair); stroke-width: var(--line); }
 .logic .plain { --c: var(--wire); }
@@ -171,8 +172,8 @@ footer p { margin: 2px 0 0; max-width: 100ch; }
 #map svg[data-focus="rb"] .shifted { --c: var(--rb); }
 #map svg:not([data-focus=""]) .off :is(.w, .f) { --c: var(--faint); }
 
-/* Register outlines step back too, but stay to show where you are */
-#map svg:not([data-focus=""]) .reg:not(.off) > .edge { stroke: var(--wire); }
+/* Outlines step back too, but stay to show where you are */
+#map svg:not([data-focus=""]) :not(.off) > .edge { stroke: var(--wire); }
 
 /* The other registers with the same name as the selected one, in the colour of bank select */
 #map .copy > .box { stroke: var(--md); }

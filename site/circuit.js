@@ -300,6 +300,8 @@ function drawDecoderLines() {
     label(sel, -110, y + CLOCK - 1.5, `phase ${phase}`, "tiny");
     label(sel, -166, y + 134, name, "big end");
   }
+  // One outline round all three, as in the logic view.
+  el("rect", { x: -150, y: BANDS[0].y - 8, width: END + 164, height: BANDS[2].y + 184 - BANDS[0].y + 8, rx: 6, class: "edge" }, sel);
 }
 
 function drawBuses() {
@@ -402,6 +404,8 @@ const LOAD = { gate: 896, out: 915, picks: [["next PC into r15", -46, 887], ["ne
 function drawLoadControl() {
   const g = part("load", "Load control"), phase = BANDS[2].y + CLOCK, from = CTL.x + CTL.w;
   let d = "", dots = "";
+  // Round the gates: one on its own beside r15, and three above the address register.
+  for (const [x, width] of [[-66, 40], [-494, 100]]) el("rect", { x, y: 861, width, height: 60, rx: 6, class: "typ frame" }, g);
   for (const [name, x, y] of LOAD.picks) {
     d += line([from, y], [x - 5, y], [x - 5, LOAD.gate]) + line([x + 5, phase], [x + 5, LOAD.gate]) + downGate(x, LOAD.gate, 9, 10);
     dots += dot(x + 5, phase);
@@ -547,6 +551,8 @@ function drawStatus() {
       fill(g, dots, "st");
       fill(g, taps, "plain");
     }
+    // One outline round the whole register, as in the logic view.
+    el("rect", { x: x + 2, y: TOP + 1, width: width - 4, height: BOTTOM - TOP - 2, rx: 6, class: "edge" }, parent);
     // Control lines. The flags can be updated without touching the bits below them.
     const last = rowY(0) + 38;
     if (b) wire(parent, line([x + 12, TOP - 6], [x + 12, last]) + line([x + 72, TOP - 6], [x + 72, last]), "plain");
