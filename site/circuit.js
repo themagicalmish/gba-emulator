@@ -35,7 +35,7 @@ const INCR = { x: -326, w: 180 };              // incrementer
 const PSR_X = END + 2310, CPSR_W = 210, PSR_W = 130;
 const psrX = (b) => PSR_X + (b ? CPSR_W + 20 + (b - 1) * PSR_W : 0);
 const SAVE = 10, RESTORE = 20;                 // heights of the wires between the CPSR and SPSRs
-const BOUNDS = { x: -1470, y: -90, w: psrX(5) + PSR_W + 60 + 1470, h: BOTTOM + 1110 };
+const BOUNDS = { x: -1470, y: -100, w: psrX(5) + PSR_W + 60 + 1470, h: BOTTOM + 1120 };
 // The rest of the datapath sits beside the registers, in the order of the floorplan, so each
 // bus wire runs straight on into it. Every wire is drawn: none are merged into thick lines.
 const BLOCK_W = 190;
@@ -621,6 +621,16 @@ function drawSurroundings() {
   }
   emptyBlock("xfetch", BLOCKS.fetch, top, FETCH_W, BOTTOM + 6 - top, ["Instruction pipeline", "Read data register", "Thumb controller"], "large", 160);
   emptyBlock("xctl", CTL.x, CTL.y, CTL.w, CTL.h, ["Instruction", "decoder", "and control"], "large");
+  // The inputs that interrupt or reset the CPU. Only nIRQ comes from another block.
+  emptyBlock("xint", CTL.x, -80, 400, 170, ["Interrupt controller", "outside the CPU"], "large");
+  for (const [id, text, x, from] of [["nirq", "nIRQ", CTL.x + 200, 90], ["nfiq", "nFIQ", -970, 150], ["nreset", "nRESET", -830, 150], ["abort", "ABORT", -690, 150]]) {
+    const pin = part(id, INFO[id][0]), d = line([x, from], [x, CTL.y]);
+    wire(pin, d, "plain");
+    hit(pin, d, 24);
+    fill(pin, arrow(x, CTL.y, "d"), "plain");
+    if (id === "nirq") label(pin, x + 16, 190, text, "side");
+    else label(pin, x, from - 14, text, "side mid");
+  }
   emptyBlock("xmem", MEM.x, MEM.y, MEM.w, MEM.h, ["Memory", "outside the CPU"], "large");
 }
 

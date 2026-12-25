@@ -320,6 +320,16 @@ function drawSurroundings() {
   label(data, bend + 18, pinY - 10, "D[31:0]");
   hits(data);
   emptyBlock("xctl", -310, 380, 250, 240, ["Instruction decoder", "and control"]);
+  // The inputs that interrupt or reset the CPU. Only nIRQ comes from another block.
+  emptyBlock("xint", -310, 110, 220, 100, ["Interrupt controller", "outside the CPU"]);
+  for (const [id, text, at, from] of [["nirq", "nIRQ", -280, 210], ["nfiq", "nFIQ", -205, 290], ["nreset", "nRESET", -145, 290], ["abort", "ABORT", -85, 290]]) {
+    const pin = part(id, INFO[id][0]);
+    lines(pin, [[at, from], [at, 380]]);
+    head(pin, at, 380, "d");
+    if (id === "nirq") label(pin, at + 8, 250, text);
+    else label(pin, at, from - 8, text, "small mid");
+    hits(pin);
+  }
   emptyBlock("xmem", MEM.x, MEM.y, MEM.w, MEM.h, ["Memory", "outside the CPU"]);
   // The shifter's result goes on to the ALU.
   lines(root, [[x + w / 2, SHIFT_Y - 45], [x + w / 2, ALU_Y + 60]]);

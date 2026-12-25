@@ -46,6 +46,7 @@ For each section, the agent teaches the topic and asks questions, Hamish writes 
 A zoomable, interactive diagram of the CPU on GitHub Pages, for learning and for the portfolio. Hamish sketches the layout; the agent builds the page.
 1. **Static map:** registers, shifter, ALU, buses and pipeline, with explanations or doc links. The register bank is done, in `site/`. Add the other parts as their doc sections are written.
    - **Memory** is one empty box for now. After the buses and memory cycles sections, split it into the GBA's memories, each with its address range, bus width and speed. In the circuit view it stays a box, because it is outside the CPU.
+   - **Connections still to draw:** clock and memory control signals (with buses and memory cycles); multiplier output, `MRS`/`MSR` path and carry into the ALU and shifter (with the ALU); shift amount (with the shifter); control signals to each block as it is filled in.
 2. **Scripted playback:** step through prepared instructions and watch values move between parts, including an `LDR` going out to memory and back.
 3. **Live:** the Rust core compiled to WebAssembly, showing its real state after each step. Movement along wires is an animation of what the instruction did, not a signal-level simulation. Could include a heat map of memory accesses.
 
