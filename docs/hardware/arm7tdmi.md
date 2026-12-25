@@ -115,6 +115,19 @@ This is necessary for the same reason we need separate LR and SP registers for i
 
 All modes but User and System have an SPSR, as User and System are the only modes that exceptions cannot enter.
 
+### Exception Vectors
+
+| Address | Exception | Mode entered |
+| :--- | :--- | :--- |
+| `0x00` | Reset (power-on) | Supervisor |
+| `0x04` | Undefined instruction | Undefined |
+| `0x08` | `SWI` | Supervisor |
+| `0x0C` | Prefetch abort (fetching an instruction) | Abort |
+| `0x10` | Data abort (reading or writing data) | Abort |
+| `0x14` | Reserved | - |
+| `0x18` | IRQ | IRQ |
+| `0x1C` | FIQ | FIQ |
+
 ### Modes on the GBA
 
 #### User
@@ -150,7 +163,13 @@ On the GBA, the following hardware can trigger an IRQ:
 
 #### FIQ
 
-<!-- TODO: what makes it faster than IRQ (see its registers in the table)? Why does the GBA not use it? -->
+FIQ stands for fast interrupt request. It's the second kind of interrupt, for hardware that cannot wait. Everything about IRQ applies here, with some important differences.
+
+Firstly, it has its own r8-r12. This means a FIQ handler can avoid having to push registers to the stack in order to save program state, as long as it only uses its own registers.
+
+Secondly, a FIQ can jump to its own handler immediately, whereas an IRQ usually needs two jumps. This is because of where these interrupts jump to in memory. See [Exception Vectors](#exception-vectors) for the location of each exception's handler. FIQ is unique in that it is at the end of this section of memory. This means that when we jump there, we could put the handler we want executed immediately there, meaning only that single jump is needed. For all other exceptions, their initial handlers are stored in memory blocks one after another, leaving space for only one ARM instruction (4 bytes) each. This means that they often need another jump to some other code where a longer handler is stored.
+
+The GBA never uses FIQ as nothing on the chip is wired to it. All hardware is connected to IRQ.
 
 #### Supervisor
 
@@ -183,3 +202,15 @@ On the GBA, the following hardware can trigger an IRQ:
 ### Interrupts on the GBA
 
 <!-- TODO: what does the BIOS do before and after the game's handler? -->
+
+## The GBA BIOS
+
+<!-- TODO: what is the BIOS, and where does it live? -->
+
+### Starting Up
+
+<!-- TODO: what does it do between power-on and the game starting? -->
+
+### BIOS Functions
+
+<!-- TODO: what does it offer games, and how do they call it? -->
