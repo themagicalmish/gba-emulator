@@ -26,7 +26,7 @@ const wordY = (n) => rowY(n) - 7;              // select line above each row
 
 // ------------------------------------------------------------------- helpers
 
-const root = el("g", { class: "view logic" });
+const root = el("g", { class: "view logic" }, document.getElementById("logic"));
 let overlay;
 const label = (g, x, y, text, cls = "small") => el("text", { x, y, class: cls }, g, text);
 const poly = (points) => line(...points);
@@ -345,7 +345,7 @@ drawSelect();
 drawRegisters();
 drawStatus();
 drawProgramView();
-layer = svg;
+layer = null;
 
 function render(mode, id, reg) {
   for (const g of root.querySelectorAll(".banktag")) g.classList.toggle("live", +g.dataset.tag === mode.bank);

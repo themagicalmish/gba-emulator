@@ -20,7 +20,6 @@ body {
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 20px; }
 h1 { font-size: 14px; font-weight: 600; margin: 0; }
 #views, #modes, #paths { display: flex; flex-wrap: wrap; gap: 2px; }
-#zoom { margin-left: auto; display: flex; gap: 2px; }
 button {
   font: inherit; color: var(--muted); background: none; border: 0; border-radius: 5px;
   padding: 4px 7px; cursor: pointer;
@@ -30,9 +29,27 @@ button[aria-pressed="true"] { color: var(--accent); background: var(--tint); }
 :focus { outline: none; }
 button:focus-visible { outline: 2px solid var(--accent); }
 
-main { flex: 1; min-height: 0; border-block: 1px solid var(--hair); }
-#map { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-#map.dragging { cursor: grabbing; }
+main { flex: 1; min-height: 0; border-block: 1px solid var(--hair); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+.pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.pane.hidden, #divider { display: none; }
+.bar { display: flex; align-items: center; gap: 12px; height: 44px; flex: none; padding: 3px 13px 3px 20px; }
+.bar h2 { font-size: 13px; font-weight: 600; margin: 0; }
+.bar p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.zoom { margin-left: auto; display: flex; flex: none; gap: 2px; }
+
+/* Both drawings side by side, or stacked on a narrow screen */
+[data-view="both"] main { grid-template-columns: minmax(0, var(--split)) 9px minmax(0, 1fr); }
+[data-view="both"] #divider { display: block; cursor: col-resize; touch-action: none; background: linear-gradient(var(--hair), var(--hair)) center / 1px 100% no-repeat; }
+#divider:is(:hover, :focus-visible) { background-image: linear-gradient(var(--accent), var(--accent)); background-size: 3px 100%; }
+@media (max-width: 900px) {
+  [data-view="both"] main { grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); }
+  [data-view="both"] #divider { display: none; }
+  [data-view="both"] #circuit-pane .bar { flex-wrap: wrap; height: auto; gap: 0 12px; }
+  [data-view="both"] #note { order: 1; width: 100%; padding-bottom: 4px; }
+  [data-view="both"] #circuit-pane { border-top: 1px solid var(--hair); }
+}
+#map svg { display: block; width: 100%; flex: 1; min-height: 0; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+#map svg.dragging { cursor: grabbing; }
 
 footer { padding: 10px 20px 12px; min-height: 146px; }
 @media (max-width: 700px) { footer { min-height: 230px; } }
@@ -43,7 +60,7 @@ footer p { margin: 2px 0 0; max-width: 120ch; }
 
 #paths button::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--c); }
 
-[data-view="logic"] :is([data-path="st"], [data-zoom="cell"]) { display: none; }
+[data-view="logic"] [data-path="st"] { display: none; }
 
 /* Map. --c is the colour of a signal path. */
 .st { --c: var(--ink); } .plain { --c: var(--muted); }
@@ -56,7 +73,7 @@ footer p { margin: 2px 0 0; max-width: 120ch; }
 #map .num { font-size: 26px; }
 #map .tiny { font-size: 8px; display: none; }
 #map .load { font-size: 6px; }
-#map.near .tiny { display: inline; }
+#map .near .tiny { display: inline; }
 #map .mbit { fill: var(--md); }
 #map .mid { text-anchor: middle; }
 #map .end { text-anchor: end; }
@@ -70,8 +87,8 @@ footer p { margin: 2px 0 0; max-width: 120ch; }
 .ghost { stroke: var(--hair); fill: none; }
 .typ { stroke: var(--muted); stroke-width: var(--thin); stroke-dasharray: 10 7; }
 #map .io { font-size: 21px; }
-.pair, .names, #map.close .sym { display: none; }
-#map.close :is(.pair, .names) { display: inline; }
+.pair, .names, #map .close .sym { display: none; }
+#map .close :is(.pair, .names) { display: inline; }
 #map .names text { font-size: 3px; fill: var(--c); pointer-events: none; }
 [data-id] { cursor: pointer; }
 .reg:hover > .bg { fill: var(--hover); }
@@ -80,7 +97,6 @@ footer p { margin: 2px 0 0; max-width: 120ch; }
 [data-id]:focus-visible > .bg, [data-id]:focus-visible > .box { stroke: var(--accent); stroke-width: 6; }
 
 /* Logic view: grey wires, with the selected register's own path in colour */
-.hidden { display: none; }
 #map .logic text { font-size: 16px; fill: var(--ink); }
 #map .logic .small { font-size: 14.5px; fill: var(--muted); }
 #map .logic .title { font-size: 20px; font-weight: 600; }

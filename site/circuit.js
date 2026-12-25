@@ -634,7 +634,7 @@ function drawSurroundings() {
   emptyBlock("xmem", MEM.x, MEM.y, MEM.w, MEM.h, ["Memory", "outside the CPU"], "large");
 }
 
-const circuitRoot = el("g", { class: "view circuit" });
+const circuitRoot = el("g", { class: "view circuit" }, document.getElementById("circuit"));
 layer = circuitRoot;
 drawSurroundings();
 COLS.forEach(drawColumn);
@@ -643,16 +643,54 @@ drawDecoderLines();
 drawBuses();
 drawPcPath();
 drawStatus();
-layer = svg;
+layer = null;
 
 function render(mode, id, reg) {
   for (const w of circuitRoot.querySelectorAll("[data-line]")) w.classList.toggle("live", BANK_LINES[w.dataset.line][1](mode.bank));
   drawNames(reg);
 }
-// The area holding one bit cell of a register.
-function cellArea(r) {
-  const extra = r.n === 15 ? 58 : 0;
-  return { x: r.x - extra, y: rowY(15), w: CW + extra, h: RH };
+// Where to look for a part: a close-up of a typical piece of it, or all of it.
+// Buses and decoders are shown at the column of the register `regId`.
+const BIT_SHOWN = 15;
+function areaOf(id, regId, whole) {
+  const y = rowY(BIT_SHOWN), height = BOTTOM - TOP;
+  const rows = (x, w) => (whole ? { x, y: TOP - 30, w, h: height + 90 } : { x, y, w, h: RH });
+  const cell = ({ n, x }) => ({ x: n === 15 ? x - 58 : x, w: n === 15 ? CW + 58 : CW });
+  const blockTop = TOP - 170, block = (x, w) => ({ x, y: blockTop, w, h: BOTTOM + 6 - blockTop });
+  const at = COLS.findIndex((r) => r.id === (COLS.some((c) => c.id === id) ? id : regId)), column = COLS[at];
+  if (column.id === id) return whole ? { ...cell(column), y: MODE_Y - 100, h: BOTTOM - MODE_Y + 180 } : { ...cell(column), y, h: RH };
+  const spsr = BANKS.findIndex((b) => id === `spsr_${b.id}`);
+  if (spsr > 0) return whole ? { x: psrX(spsr), y: TOP - 80, w: PSR_W, h: height + 100 } : { x: psrX(spsr), y: rowY(31), w: PSR_W, h: RH };
+  const bits = BITS.filter((i) => FIELD(i) === id);
+  if (bits.length) return { x: PSR_X, y: rowY(Math.max(...bits)), w: CPSR_W, h: bits.length * RH };
+  if (BLOCKS[id.slice(1)]) return id === "xfetch" ? block(BLOCKS.fetch, FETCH_W) : block(BLOCKS[id.slice(1)], BLOCK_W);
+  switch (id) {
+    case "st": return cellAndNext(at, y, false);
+    case "alu": case "a": case "bb":
+      return whole ? { x: 0, y: TOP - 30, w: PIN_X, h: height + 60 } : cellAndNext(at, y, true);
+    case "pc": return whole ? { x: ADDR.x, y: TOP - 40, w: CW - ADDR.x, h: height + 100 } : { x: ADDR.x, y, w: CW - ADDR.x, h: RH * 2 };
+    case "addr": return rows(ADDR.x, ADDR.w);
+    case "hold": return rows(HOLD.x, HOLD.w);
+    case "incr": return rows(INCR.x, INCR.w);
+    case "pre": return whole ? rows(END + 28, 58) : { x: END + 10, y, w: 94, h: RH };
+    case "load": return { x: -610, y: 845, w: 570, h: TOP - 845 };
+    case "sel": return whole ? { x: -190, y: 270, w: END + 220, h: 620 } : { x: column.x - 10, y: 275, w: CW + 20, h: 600 };
+    case "bank": return whole ? { x: 0, y: MODE_Y - 20, w: PSR_X + 610, h: 520 } : { x: PSR_X - 60, y: 268, w: 666, h: 380 };
+    case "copy": return whole ? { x: PSR_X, y: TOP - 80, w: psrX(5) + PSR_W - PSR_X, h: height + 100 } : { x: PSR_X, y: rowY(31), w: psrX(1) + PSR_W - PSR_X, h: RH };
+    case "data": return whole ? { x: PIN_X - 60, y: TOP - 20, w: 330, h: MEM.y - TOP + 60 } : { x: PIN_X - 60, y, w: 320, h: RH * 3 };
+    case "apins": return whole ? { x: -970, y: TOP - 20, w: 290, h: MEM.y - TOP + 60 } : { x: -970, y, w: 290, h: RH * 3 };
+    case "xctl": return CTL;
+    case "xmem": return MEM;
+    case "xint": return { x: CTL.x, y: -80, w: 400, h: 170 };
+    case "nirq": case "nfiq": case "nreset": case "abort": return { x: CTL.x, y: -80, w: CTL.w, h: CTL.y + 160 };
+  }
+  return BOUNDS;                               // the register bank
 }
-return { root: circuitRoot, bounds: BOUNDS, info: INFO, render, cellArea };
+// One cell, or that and a neighbour, so that a bus can be seen running from one to the next.
+function cellAndNext(at, y, pair) {
+  const first = pair ? Math.min(at, COLS.length - 2) : at, last = COLS[pair ? first + 1 : at];
+  const x = COLS[first].x - (COLS[first].n === 15 ? 58 : 0);
+  return { x, y, w: last.x + CW - x, h: RH };
+}
+return { root: circuitRoot, bounds: BOUNDS, info: INFO, render, areaOf };
 })();

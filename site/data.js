@@ -140,10 +140,38 @@ const LOGIC_INFO = {
   sel: ["Register select", "Turns the register numbers in an instruction into signals that connect the right rows to the buses. Drawn once here, but writing, reading to A and reading to B each have their own. The circuit view shows all three.", "Logical model, not published in the TRM"],
 };
 
+// How the selected part of the logic view relates to the circuit beside it.
+const COMPARE = {
+  st: "Each register in the logic view holds 32 of these loops, one per bit.",
+  alu: "The one ALU bus line in the logic view is 32 wires, one per bit.",
+  a: "The one A bus line in the logic view is 32 wires, one per bit.",
+  bb: "The one B bus line in the logic view is 32 wires, one per bit.",
+  pc: "Each PC path line in the logic view is 32 wires, one per bit.",
+  addr: "The one box in the logic view is 32 rows like this, one per bit.",
+  incr: "The one box in the logic view is 32 rows like this, one per bit.",
+  sel: "The one box in the logic view is these three decoders.",
+  bank: "The one dashed line in the logic view is seven wires, from this decoder.",
+  copy: "The arrows in the logic view are 24 wires: save and restore, for 12 bits.",
+  regbank: "The same 37 registers. Rows in the logic view are columns here.",
+  data: "The one data line in the logic view is 32 wires, D0 to D31.",
+  apins: "The one address line in the logic view is 32 wires, A0 to A31.",
+  M: "The five mode boxes in the logic view are five of these cells.",
+  R: "Nothing is stored here in either view.",
+};
+function compare(id) {
+  if (COMPARE[id]) return COMPARE[id];
+  if (REGS.some((r) => r.id === id)) return `The one ${id} box in the logic view is 32 of these cells, one per bit.`;
+  if (id.startsWith("spsr_")) return "The one box in the logic view is 12 of these cells, one per bit in use.";
+  if ("NZCVIFT".includes(id)) return `The ${id} box in the logic view is this one cell.`;
+  if (["hold", "load", "pre"].includes(id)) return "Only drawn in the circuit view.";
+  if (id === "xmem" || id === "xint") return "Outside the CPU, so its circuit is not drawn.";
+  if (id.startsWith("x")) return "The circuit inside this block is not drawn yet.";
+  return "One wire in both views.";
+}
+
 // --------------------------------------------------------------- svg helpers
 
-const svg = document.getElementById("map");
-let layer = svg;                               // where new shapes go: the view being drawn
+let layer = null;                              // where new shapes go: the view being drawn
 function el(tag, attrs = {}, parent = layer, text) {
   const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const k in attrs) e.setAttribute(k, attrs[k]);

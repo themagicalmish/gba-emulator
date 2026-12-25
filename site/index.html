@@ -15,18 +15,38 @@
   <div id="views" role="group" aria-label="View">
     <button type="button" data-view="circuit">Circuit</button>
     <button type="button" data-view="logic">Logic</button>
+    <button type="button" data-view="both">Both</button>
   </div>
   <div id="modes" role="group" aria-label="CPU mode"></div>
   <div id="paths" role="group" aria-label="Highlight"></div>
-  <div id="zoom" role="group" aria-label="Zoom">
-    <button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
-    <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
-    <button type="button" data-zoom="fit">Fit</button>
-    <button type="button" data-zoom="cell">One bit</button>
-  </div>
 </header>
-<main>
-  <svg id="map" role="group" aria-label="Register bank circuit"></svg>
+<main id="map" data-focus="">
+  <section class="pane hidden" id="logic-pane" aria-label="Logic">
+    <div class="bar">
+      <h2>Logic</h2>
+      <div class="zoom" role="group" aria-label="Logic zoom">
+        <button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
+        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+        <button type="button" data-zoom="fit">Fit</button>
+      </div>
+    </div>
+    <svg id="logic" role="group" aria-label="Register bank block diagram"></svg>
+  </section>
+  <div id="divider" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize" aria-valuemin="20" aria-valuemax="80"></div>
+  <section class="pane" id="circuit-pane" aria-label="Circuit">
+    <div class="bar">
+      <h2>Circuit</h2>
+      <p id="note"></p>
+      <div class="zoom" role="group" aria-label="Circuit zoom">
+        <button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
+        <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+        <button type="button" data-zoom="cell">Close-up</button>
+        <button type="button" data-zoom="whole">Whole part</button>
+        <button type="button" data-zoom="fit">Fit</button>
+      </div>
+    </div>
+    <svg id="circuit" role="group" aria-label="Register bank circuit"></svg>
+  </section>
   <noscript>This map needs JavaScript to draw itself.</noscript>
 </main>
 <footer aria-live="polite">
