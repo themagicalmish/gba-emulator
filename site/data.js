@@ -150,7 +150,7 @@ for (const bank of BANKS.slice(1)) {
 }
 // Shorter versions for the logic view, which does not show transistors.
 const LOGIC_INFO = {
-  alu: ["ALU bus (write)", "Carries results into the bank. Loaded data comes this way too, after passing through the B bus, shifter and ALU. It also feeds the address register, for loads, stores and branches. Drawn under the registers here, but it really runs through every one of them, as the A and B buses do.", "TRM Figure 1-3"],
+  alu: ["ALU bus (write)", "Carries results into the bank. Loaded data comes this way too, after passing through the B bus, shifter and ALU. It also feeds the address register, for loads, stores and branches. It runs through every register, as the A and B buses do. Each is one line here, but 32 wires in the circuit.", "TRM Figure 1-3"],
   a: ["A bus (read)", "Carries the first register an instruction reads to the ALU, or to the multiplier. A second register can be read at the same time, on the B bus.", "TRM 6.5, Figure 1-3"],
   bb: ["B bus (read)", "Carries the second register an instruction reads to the barrel shifter, multiplier or write data register. It is separate from the A bus, so two registers can be read at the same time. Constants inside instructions and loaded data also use this bus, but do not come from the bank.", "TRM 6.5, Figure 1-3"],
   pc: ["PC path", "The PC bus carries r15 to the address register, which drives the address pins. The incrementer bus brings the next address, 4 bytes on in ARM state or 2 in THUMB, back to r15 and to the address register, so fetching can continue while the ALU does other work.", "TRM Figure 1-3, 6.5"],

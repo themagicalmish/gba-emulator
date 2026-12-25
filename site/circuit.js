@@ -54,6 +54,14 @@ const PINS = [                                 // the inputs that interrupt or r
 ];
 const FIELD = (bit) => BIT_NAMES[bit] || (bit < 5 ? "M" : "R");
 const CTL = { x: -1440, y: 270, w: 840, h: 630 };  // instruction decoder and control
+// The wires between the CPSR and control, in groups. Each has the x beside the CPSR, the height it
+// runs at under the bank, and the x where it reaches control. The logic view draws one line for each.
+const CPSR_LINKS = [
+  { bits: [7, 6, 5, 4, 3, 2, 1, 0], out: false, x: PSR_X - 84, under: BOTTOM + 155, up: -980, text: "new I, F, T and mode bits, from control" },
+  { bits: [5], out: true, x: PSR_X - 130, under: BOTTOM + 230, up: -1030, text: "T: ARM or THUMB" },
+  { bits: [7, 6], out: true, x: PSR_X - 160, under: BOTTOM + 305, up: -1080, text: "I and F: interrupts off" },
+  { bits: [31, 30, 29, 28], out: true, x: PSR_X - 210, under: BOTTOM + 380, up: -1130, text: "flags, for conditions" },
+];
 // The lines out of the mode decoder. A banked column listens to one of them.
 const BANK_LINES = [
   ["User / System", (b) => b === 0], ["not FIQ", (b) => b !== 1],
@@ -557,7 +565,7 @@ function drawStatus() {
 
   // What the CPSR bits connect to. Each has its own wire: the flags come straight across from
   // the ALU, and the rest run underneath to and from the control block.
-  const text = (y, words) => label(layer, PSR_X - 192, y, words, "io end");
+  const text = (y, words) => label(layer, PSR_X - 236, y, words, "io end");
   for (const bit of [31, 30, 29, 28]) {
     const y = rowY(bit) + 30, d = line([BLOCKS.alu + 165, y], [PSR_X, y]);
     const g = part("xalu", `New ${BIT_NAMES[bit]} flag`, { also: bit === 29 ? "C xshift" : BIT_NAMES[bit], tab: -1 });
@@ -573,9 +581,9 @@ function drawStatus() {
   wire(carry, up29, "plain link");
   hit(carry, up29);
   fill(carry, dot(BLOCKS.shift + 165, rowY(29) + 30), "plain link");
-  const links = [...[31, 30, 29, 28, 7, 6, 5].map((bit) => [bit, true]), ...[7, 6, 5, 4, 3, 2, 1, 0].map((bit) => [bit, false])];
-  links.forEach(([bit, out], k) => {
-    const y = rowY(bit) + (out ? FEED : 30), x = PSR_X - 64 - k * 8, under = BOTTOM + 124 + k * 8, up = -1020 - k * 8;
+  const links = CPSR_LINKS.flatMap(({ bits, out, ...at }) => bits.map((bit, i) => [bit, out, at, (i - (bits.length - 1) / 2) * 8]));
+  links.forEach(([bit, out, at, off]) => {
+    const y = rowY(bit) + (out ? FEED : 30), x = at.x - off, under = at.under + off, up = at.up - off;
     const d = line([PSR_X, y], [x, y], [x, under], [up, under], [up, CTL.y + CTL.h]);
     const name = `${out ? "" : "new "}${BIT_NAMES[bit] || `mode bit ${bit}`}`;
     const g = part("xctl", out ? `${name}, to control` : `${name}, from control`, { also: FIELD(bit), tab: -1 });
@@ -584,14 +592,14 @@ function drawStatus() {
     fill(g, out ? arrow(up, CTL.y + CTL.h, "u") : arrow(PSR_X, y, "r"), "plain link");
     label(g, up + 14, under - 1, name, "tiny");
   });
+  for (const { text: words, bits, under } of CPSR_LINKS) label(layer, 1500, under - bits.length * 4 - 8, words, "side mid");
   for (const bit of [7, 6, 5]) {
     text(rowY(bit) + 34, "from control");
     text(rowY(bit) + 62, { 7: "to IRQ logic", 6: "to FIQ logic", 5: "to decoder" }[bit]);
   }
   for (let i = 0; i < 5; i++) text(rowY(i) + 34, "new mode");
-  label(layer, END / 2, BOTTOM + 330, "The register cell is the ARM1 and ARM2 one. ARM has not published the ARM7TDMI's, which may differ.", "side mid");
-  label(layer, END / 2, BOTTOM + 366, "The order of the columns within each group is a guess.", "side mid");
-  label(layer, 1500, BOTTOM + 268, "flags, T, I and F to control, and new T, I, F and mode bits back", "side mid");
+  label(layer, END - 100, BOTTOM + 694, "The register cell is the ARM1 and ARM2 one. ARM has not published the ARM7TDMI's, which may differ.", "side mid");
+  label(layer, END - 100, BOTTOM + 730, "The order of the columns within each group is a guess.", "side mid");
 }
 
 // Names for the parts of each cell in the selected column, shown when zoomed in close.
@@ -722,6 +730,6 @@ const pinnedRows = [
 ];
 // What the logic view needs to draw every part in the same place.
 const geometry = { COLS, CW, RH, END, TOP, BOTTOM, rowY, ALU, ABUS, BBUS, INC, NODE, FEED, DATA, MODE_Y, BANDS,
-  ADDR, INCR, BLOCKS, BLOCK_W, FETCH_W, CTL, MEM, XINT, PINS, PSR_X, CPSR_W, PSR_W, psrX, addressX, dataX, bankPath };
+  ADDR, INCR, BLOCKS, BLOCK_W, FETCH_W, CTL, MEM, XINT, PINS, PSR_X, CPSR_W, PSR_W, psrX, addressX, dataX, bankPath, CPSR_LINKS };
 return { bounds: BOUNDS, info: INFO, render, areaOf, pinned, pinnedRows, geometry };
 })();
