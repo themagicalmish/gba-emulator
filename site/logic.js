@@ -18,7 +18,7 @@ const PC_OUT = rowY(24) + BBUS, PC_IN = rowY(15) + INC;
 const INCR_BOX = { x: INCR.x, y: rowY(20), w: INCR.w, h: RH * 11 };
 const ADDR_R = ADDR.x + ADDR.w;
 const boxX = (r) => (r.n === 15 ? r.x - 52 : r.x + 5);
-const ALU_OUT = BLOCKS.alu + 140;
+const ALU_OUT = BLOCKS.alu + 140, SHIFT_OUT = rowY(20) + 54, INCR_IN = rowY(12) + FEED;
 
 // ------------------------------------------------------------------- helpers
 
@@ -71,8 +71,9 @@ function drawSelect() {
   box(g, SEL.x, SEL.y, SEL.w, SEL.h);
   label(g, SEL.x + SEL.w / 2, y, "Register select", "mid title");
   label(g, SEL.x + SEL.w / 2, y + 80, "connects the registers an instruction names to the buses", "mid note");
-  lines(g, [[CTL.x + CTL.w, y], [SEL.x, y]], "plain ctl");
-  heads(g, "plain", [SEL.x, y, "r"]);
+  const numbers = part("sel", "Register numbers", { also: "xctl", tab: -1 });
+  lines(numbers, [[CTL.x + CTL.w, y], [SEL.x, y]], "plain ctl");
+  heads(numbers, "plain", [SEL.x, y, "r"]);
   label(g, -325, y - 80, "register", "mid note");
   label(g, -325, y - 30, "numbers", "mid note");
   for (const r of COLS) {
@@ -99,23 +100,25 @@ function drawBankSelect() {
 
 function drawBuses() {
   const { mul, alu: xalu, shift, write, fetch } = BLOCKS;
-  const bus = (id, name, cls, y, from, to) => {
-    const g = part(id, name);
+  const bus = (id, name, also, cls, y, from, to) => {
+    const g = part(id, name, { also, tab: -1 });
     lines(g, [[from, y], [to, y]], cls);
     return g;
   };
-  const alu = bus("alu", "ALU bus", "wr", WR, ADDR_R, ALU_OUT);
+  const alu = bus("alu", "ALU bus", "xalu", "wr", WR, ADDR_R, ALU_OUT);
   lines(alu, [[ALU_OUT, FOOT], [ALU_OUT, WR]], "wr");
   heads(alu, "wr", [ADDR_R, WR, "l"]);
-  const a = bus("a", "A bus", "ra", RA, COLS[0].x + tap.ra, xalu + 40);
-  const b = bus("bb", "B bus", "rb", RB, COLS[0].x + tap.rb, fetch + 60);
+  const a = bus("a", "A bus", "xalu xmul", "ra", RA, COLS[0].x + tap.ra, xalu + 40);
+  const b = bus("bb", "B bus", "xshift xmul xwrite xfetch", "rb", RB, COLS[0].x + tap.rb, fetch + 60);
   for (const r of COLS) {
-    lines(alu, [[r.x + tap.wr, WR], [r.x + tap.wr, FOOT]], "wr");
-    heads(alu, "wr", [r.x + tap.wr, FOOT, "u"]);
-    joints(alu, "wr", [r.x + tap.wr, WR]);
-    lines(a, [[r.x + tap.ra, FOOT], [r.x + tap.ra, RA]], "ra");
-    lines(b, [[r.x + tap.rb, FOOT], [r.x + tap.rb, RB]], "rb");
-    if (r.n !== 15) { joints(a, "ra", [r.x + tap.ra, RA]); joints(b, "rb", [r.x + tap.rb, RB]); }
+    // One group per register, so that the ones this mode cannot reach fade with their register.
+    const [w, ra, rb] = [alu, a, b].map((g) => el("g", { "data-column": r.id }, g));
+    lines(w, [[r.x + tap.wr, WR], [r.x + tap.wr, FOOT]], "wr");
+    heads(w, "wr", [r.x + tap.wr, FOOT, "u"]);
+    joints(w, "wr", [r.x + tap.wr, WR]);
+    lines(ra, [[r.x + tap.ra, FOOT], [r.x + tap.ra, RA]], "ra");
+    lines(rb, [[r.x + tap.rb, FOOT], [r.x + tap.rb, RB]], "rb");
+    if (r.n !== 15) { joints(ra, "ra", [r.x + tap.ra, RA]); joints(rb, "rb", [r.x + tap.rb, RB]); }
   }
   for (const [g, cls, y, xs] of [[a, "ra", RA, [mul + 60, xalu + 40]], [b, "rb", RB, [mul + 130, shift + 130, write + 95]]]) {
     for (const x of xs) {
@@ -131,25 +134,25 @@ function drawBuses() {
   for (const [g, y, cls, text] of [[alu, WR, "wr", "ALU"], [a, RA, "ra", "A"], [b, RB, "rb", "B"]]) label(g, END + 122, y - 14, text, `buslabel ${cls}`);
 
   // The shifter's result goes on to the ALU.
-  const y = rowY(20) + 54;
-  wire(root, line([shift, y], [xalu + BLOCK_W, y]), "plain");
-  heads(root, "plain", [xalu + BLOCK_W, y, "l"]);
+  const y = SHIFT_OUT, shifted = part("xshift", "Shifter to ALU", { also: "xalu", tab: -1 });
+  lines(shifted, [[shift, y], [xalu + BLOCK_W, y]], "plain shifted");
+  heads(shifted, "plain shifted", [xalu + BLOCK_W, y, "l"]);
 
-  const data = part("data", "Data pins"), foot = rowY(0) + DATA;
+  const data = part("data", "Data pins", { also: "xwrite xfetch xmem", tab: -1 }), foot = rowY(0) + DATA;
   lines(data, [[write + 130, FOOT], [write + 130, foot], [dataX(0), foot], [dataX(0), MEM.y]], "plain");
   lines(data, [[fetch + 130, foot], [fetch + 130, FOOT]], "plain");
   joints(data, "plain", [fetch + 130, foot]);
   heads(data, "plain", [fetch + 130, FOOT, "u"], [dataX(0), MEM.y, "d"], [dataX(0), MEM.y - 80, "u"]);
   label(data, dataX(0) - 30, MEM.y - 34, "data", "end");
 
-  const instr = part("xfetch", "Instructions to the decoder"), under = BOTTOM + 530, up = -1280;
+  const instr = part("xfetch", "Instructions to the decoder", { also: "xctl", tab: -1 }), under = BOTTOM + 530, up = -1280;
   lines(instr, [[fetch + 195, FOOT], [fetch + 195, under], [up, under], [up, CTL.y + CTL.h]], "plain");
   heads(instr, "plain", [up, CTL.y + CTL.h, "u"]);
   label(instr, 900, under - 18, "instructions", "note");
 }
 
 function drawAddress() {
-  const pc = part("pc", "PC path"), edge = boxX(COLS[0]);
+  const pc = part("pc", "PC path", { also: "addr incr", tab: -1 }), edge = boxX(COLS[0]);
   lines(pc, [[edge, PC_OUT], [ADDR_R, PC_OUT]], "pc");
   lines(pc, [[INCR_BOX.x + INCR_BOX.w, PC_IN], [edge, PC_IN]], "pc");
   lines(pc, [[-100, PC_IN], [-100, rowY(21) + INC], [ADDR_R, rowY(21) + INC]], "pc");
@@ -164,11 +167,11 @@ function drawAddress() {
   box(incr, INCR_BOX.x, INCR_BOX.y, INCR_BOX.w, INCR_BOX.h);
   upright(incr, INCR.x + INCR.w / 2 - 14, INCR_BOX.y + INCR_BOX.h / 2, "Address");
   upright(incr, INCR.x + INCR.w / 2 + 56, INCR_BOX.y + INCR_BOX.h / 2, "incrementer");
-  const y = rowY(12) + FEED;
-  wire(root, line([ADDR_R, y], [INCR_BOX.x, y]), "plain");
-  heads(root, "plain", [INCR_BOX.x, y, "r"]);
+  // The step that closes the loop: the current address goes into the incrementer.
+  lines(pc, [[ADDR_R, INCR_IN], [INCR_BOX.x, INCR_IN]], "plain loop");
+  heads(pc, "plain loop", [INCR_BOX.x, INCR_IN, "r"]);
 
-  const pins = part("apins", "Address pins"), x = addressX(15), at = rowY(15) + NODE;
+  const pins = part("apins", "Address pins", { also: "addr xmem", tab: -1 }), x = addressX(15), at = rowY(15) + NODE;
   lines(pins, [[ADDR.x, at], [x, at], [x, MEM.y]], "plain");
   heads(pins, "plain", [x, MEM.y, "d"]);
   label(pins, x + 30, MEM.y - 34, "addresses");
@@ -191,7 +194,7 @@ function drawRegisters() {
 const BIT_NAMES = { 31: "N", 30: "Z", 29: "C", 28: "V", 7: "I", 6: "F", 5: "T" };
 
 function drawStatus() {
-  const copy = part("copy", "Saving the CPSR"), y = rowY(2) + 10, foot = rowY(4);
+  const copy = part("copy", "Saving the CPSR", { also: BANKS.slice(1).map((b) => `spsr_${b.id}`).join(" ") }), y = rowY(2) + 10, foot = rowY(4);
   lines(copy, [[PSR_X + CPSR_W, y], [psrX(5) + PSR_W / 2, y]], "plain");
   heads(copy, "plain", [PSR_X + CPSR_W, y, "l"]);
   BANKS.forEach((bank, b) => {
@@ -200,6 +203,7 @@ function drawStatus() {
     lines(copy, [[x, y], [x, foot]], "plain");
     heads(copy, "plain", [x, foot, "u"]);
     if (b < 5) joints(copy, "plain", [x, y]);
+    if (b === 1) label(copy, x - 40, y + 70, "the whole CPSR", "note");
     const g = part(`spsr_${bank.id}`, `SPSR_${bank.id}`);
     g.classList.add("spsr");
     g.dataset.bank = b;
@@ -224,32 +228,43 @@ function drawStatus() {
   field("M", 4, 0);
 
   // New flags come over the top of the blocks. The rest runs underneath, to and from control.
-  const over = HEAD - 70, enter = rowY(29) + 30, g = el("g");
-  const plain = (points, cls = "plain") => wire(g, line(...points), cls);
-  plain([[BLOCKS.alu + 95, HEAD], [BLOCKS.alu + 95, over], [PSR_X - 80, over], [PSR_X - 80, enter], [PSR_X, enter]]);
-  plain([[BLOCKS.shift + 95, HEAD], [BLOCKS.shift + 95, over]]);
-  joints(g, "plain", [BLOCKS.shift + 95, over]);
-  heads(g, "plain", [PSR_X, enter, "r"]);
-  label(g, BLOCKS.shift + 140, over - 18, "new flags, from the ALU and shifter", "note");
-  const cy = CTL.y + CTL.h;
-  for (const [bit, x, under, up, text] of [[30, 210, 400, -1130, "flags, for conditions"], [7, 165, 320, -1080, "I and F: interrupts off"], [5, 120, 240, -1030, "T: ARM or THUMB"]]) {
-    plain([[PSR_X, rowY(bit) + FEED], [PSR_X - x, rowY(bit) + FEED], [PSR_X - x, BOTTOM + under], [up, BOTTOM + under], [up, cy]], "plain ctl");
-    heads(g, "plain", [up, cy, "u"]);
-    label(g, 900, BOTTOM + under - 16, text, "note");
+  const over = HEAD - 70, FLAGS = [31, 30, 29, 28];
+  const link = (id, name, also) => part(id, name, { also, tab: -1 });
+  const fromAlu = link("xalu", "New flags", "xshift N Z C V"), bar = PSR_X - 70;
+  lines(fromAlu, [[BLOCKS.alu + 95, HEAD], [BLOCKS.alu + 95, over], [bar, over], [bar, rowY(28) + 20]], "plain");
+  for (const bit of FLAGS) {
+    lines(fromAlu, [[bar, rowY(bit) + 20], [PSR_X, rowY(bit) + 20]], "plain");
+    heads(fromAlu, "plain", [PSR_X, rowY(bit) + 20, "r"]);
   }
-  plain([[PSR_X, rowY(6) + FEED], [PSR_X - 165, rowY(6) + FEED]], "plain ctl");
-  joints(g, "plain", [PSR_X - 165, rowY(6) + FEED]);
-  const new_ = rowY(5) + 30;
-  plain([[-980, cy], [-980, BOTTOM + 160], [PSR_X - 75, BOTTOM + 160], [PSR_X - 75, new_], [PSR_X, new_]], "plain ctl");
-  heads(g, "plain", [PSR_X, new_, "r"]);
-  label(g, 900, BOTTOM + 144, "new I, F, T and mode bits, from control", "note");
+  const carry = link("xshift", "New C flag, from the shifter", "xalu C");
+  lines(carry, [[BLOCKS.shift + 95, HEAD], [BLOCKS.shift + 95, over]], "plain");
+  joints(carry, "plain", [BLOCKS.shift + 95, over]);
+  label(fromAlu, BLOCKS.shift + 140, over - 18, "new flags (C can be from the shifter)", "note");
+
+  const cy = CTL.y + CTL.h;
+  // Lines from some CPSR bits down and round to control. Each bit joins the line at x.
+  const toControl = (id, name, also, bits, x, under, up) => {
+    const g = link(id, name, also);
+    lines(g, [[PSR_X - x, rowY(bits[0]) + FEED], [PSR_X - x, BOTTOM + under], [up, BOTTOM + under], [up, cy]], "plain ctl");
+    for (const bit of bits) lines(g, [[PSR_X, rowY(bit) + FEED], [PSR_X - x, rowY(bit) + FEED]], "plain ctl");
+    if (bits.length > 1) joints(g, "plain", ...bits.slice(1).map((bit) => [PSR_X - x, rowY(bit) + FEED]));
+    heads(g, "plain", [up, cy, "u"]);
+    label(g, 900, BOTTOM + under - 16, name, "note");
+  };
+  toControl("xctl", "flags, for conditions", "N Z C V", FLAGS, 210, 400, -1130);
+  toControl("xctl", "I and F: interrupts off", "I F", [7, 6], 165, 320, -1080);
+  toControl("xctl", "T: ARM or THUMB", "T", [5], 120, 240, -1030);
+  const fresh = link("xctl", "New I, F, T and mode bits", "I F T M"), enter = rowY(5) + 30;
+  lines(fresh, [[-980, cy], [-980, BOTTOM + 160], [PSR_X - 75, BOTTOM + 160], [PSR_X - 75, enter], [PSR_X, enter]], "plain ctl");
+  heads(fresh, "plain", [PSR_X, enter, "r"]);
+  label(fresh, 900, BOTTOM + 144, "new I, F, T and mode bits, from control", "note");
 
   for (const { id, text, x, from } of PINS) {
-    const pin = part(id, INFO[id][0]);
+    const pin = part(id, INFO[id][0], { also: id === "nirq" ? "xint xctl" : "xctl" });
     lines(pin, [[x, from], [x, CTL.y]], "plain");
     heads(pin, "plain", [x, CTL.y, "d"]);
     if (id === "nirq") label(pin, x + 24, 196, text, "note");
-    else label(pin, x, from - 16, text, "mid note");
+    else label(pin, x, from - 16, text, "mid note small");
   }
 }
 
@@ -261,11 +276,13 @@ function drawPath(r) {
   p([[ALU_OUT, FOOT], [ALU_OUT, WR], [x + tap.wr, WR], [x + tap.wr, FOOT]], "wr");
   p([[x + tap.ra, FOOT], [x + tap.ra, RA], [xalu + 40, RA], [xalu + 40, FOOT]], "ra");
   p([[x + tap.rb, FOOT], [x + tap.rb, RB], [shift + 130, RB], [shift + 130, FOOT]], "rb");
+  p([[shift, SHIFT_OUT], [xalu + BLOCK_W, SHIFT_OUT]], "rb");
   p([[x + tap.sel, SEL.y + SEL.h], [x + tap.sel, TOP]], "st ctl");
   if (n >= 8 && n <= 14) p([[PSR_X + 250, 268], [PSR_X + 250, MODE_LINE], [x + tap.md, MODE_LINE], [x + tap.md, SEL.y]], "md ctl");
   if (n === 15) {
     p([[boxX(r), PC_OUT], [ADDR_R, PC_OUT]], "pc");
     p([[INCR_BOX.x + INCR_BOX.w, PC_IN], [boxX(r), PC_IN]], "pc");
+    p([[ADDR_R, INCR_IN], [INCR_BOX.x, INCR_IN]], "pc");
   }
 }
 

@@ -5,12 +5,14 @@
 // --------------------------------------------------------------------- state
 
 const VIEWS = ["auto", "logic", "circuit"];    // "auto" turns from logic to circuit as you zoom in
+// `peek` is a drawing shown for now in place of the one "auto" would pick, until the zoom catches up.
 // `reg` is the last register chosen, used as the example when zooming in on a bus.
-const state = { view: "auto", mode: MODES[1], id: "r0", reg: "r0", front: "logic" };
+// `before` is what was selected before a path was highlighted.
+const state = { view: "auto", peek: null, mode: MODES[1], id: "about", reg: "r0", before: "about", front: "logic" };
 // Parts that stand for a whole signal path fade everything else.
 const FOCUS = { st: "st", alu: "wr", a: "ra", bb: "rb", pc: "pc", bank: "md" };
 // The nearest logic part to the ones only the circuit has.
-const LOGIC_PART = { hold: "addr", load: "addr", pre: "a" };
+const LOGIC_PART = { hold: "addr", load: "addr", pre: "a", nospsr: "copy" }, CIRCUIT_PART = { nospsr: "copy" };
 
 const byId = (id) => document.getElementById(id);
 const map = byId("map"), layers = { logic: byId("logic"), circuit: byId("circuit") };
@@ -20,19 +22,24 @@ const map = byId("map"), layers = { logic: byId("logic"), circuit: byId("circuit
 const MAX_ZOOM = 9, BOUNDS = CIRCUIT.bounds;
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const view = { x: 0, y: 0, k: 1 };             // top-left corner, and pixels per unit
-let fitted = true, last, frame;
+let fitted = true, last, frame, saving;
 const size = () => layers.logic.getBoundingClientRect();  // the drawings, inside the border
 const fitZoom = () => { const { width, height } = size(); return Math.min(width / BOUNDS.w, height / BOUNDS.h); };
 
 // How much of the circuit shows through, from 0 to 1.
-function circuitShare() {
-  if (state.view !== "auto") return state.view === "circuit" ? 1 : 0;
-  const from = Math.max(0.42, fitZoom() * 1.5), t = Math.min(1, Math.max(0, Math.log(view.k / from) / Math.log(1.5)));
+const narrow = () => size().width < 700 || size().height < 350;  // a phone, either way up
+function autoShare() {
+  const from = Math.max(narrow() ? 0.3 : 0.42, fitZoom() * 1.5), t = Math.min(1, Math.max(0, Math.log(view.k / from) / Math.log(1.5)));
   return t * t * (3 - 2 * t);
+}
+function circuitShare() {
+  const shown = state.view === "auto" ? state.peek : state.view;
+  return shown ? +(shown === "circuit") : autoShare();
 }
 function applyView() {
   const { width, height } = size(), { x, y, k } = view, share = circuitShare();
   if (!width) return;
+  if (state.peek && autoShare() === +(state.peek === "circuit")) state.peek = null;  // auto agrees again
   last = { width, height };
   for (const [name, svg] of Object.entries(layers)) {
     const part = Math.min(1, 1.5 * (name === "circuit" ? share : 1 - share));  // both strong in the middle
@@ -48,6 +55,8 @@ function applyView() {
   placePins(share, width);
   const front = share < 0.5 ? "logic" : "circuit";
   if (front !== state.front) { state.front = front; describe(); }
+  clearTimeout(saving);
+  saving = setTimeout(saveHash, 250);
 }
 // Keep the names of the columns and rows in view at the edges of the circuit.
 const makePin = (pin) => {
@@ -57,22 +66,43 @@ const makePin = (pin) => {
   byId("pins").append(e);
   return { ...pin, e, shown: null };
 };
-const columnPins = CIRCUIT.pinned.map(makePin), rowPins = CIRCUIT.pinnedRows.map(makePin);
+// Big boxes that need their name kept in view in the logic drawing only.
+const LOGIC_PINS = [["sel", "Register select"], ["bank", "Mode decoder"], ["xctl", "Instruction decoder and control"], ["xmem", "Memory"], ["xint", "Interrupt controller"]];
+const columnPins = [...CIRCUIT.pinned, ...LOGIC_PINS.map(([id, text]) => ({ id, text }))].map(makePin), rowPins = CIRCUIT.pinnedRows.map(makePin);
+// Where each of those parts has its box and its name in the logic drawing.
+function measureNames() {
+  const { left, top } = size(), { x, y, k } = view;
+  for (const pin of columnPins) {
+    const g = pin.id !== "M" && layers.logic.querySelector(`[data-id="${pin.id}"]:has(> .box)`);
+    if (!g) continue;
+    const box = g.querySelector(".box").getBBox(), names = [...g.querySelectorAll("text")].map((t) => t.getBoundingClientRect());
+    pin.box = { x: box.x, y: box.y, right: box.x + box.width, bottom: box.y + box.height };
+    pin.name = { x: Math.min(...names.map((r) => r.left - left)) / k + x, right: Math.max(...names.map((r) => r.right - left)) / k + x,
+      y: Math.min(...names.map((r) => r.top - top)) / k + y, bottom: Math.max(...names.map((r) => r.bottom - top)) / k + y };
+  }
+}
 function placePins(share, width) {
-  byId("pins").style.opacity = share;
-  const { x, y, k } = view, bottom = y + size().height / k;
-  const show = (pin, on, left, top) => {
+  const { x, y, k } = view, bottom = y + size().height / k, end = x + width / k;
+  const show = (pin, opacity, left, top) => {
+    const on = opacity > 0;
     if (on !== pin.shown) pin.e.hidden = !(pin.shown = on);
-    if (on) pin.e.style.transform = `translate(${left}px, ${top}px) translate(${pin.id ? "-50%, 0" : "0, -50%"})`;
+    if (!on) return;
+    pin.e.style.opacity = opacity;
+    pin.e.style.transform = `translate(${left}px, ${top}px) translate(${pin.id ? "-50%, 0" : "0, -50%"})`;
   };
   for (const pin of columnPins) {
     // In the middle of whatever part of the column can be seen, if it fits.
-    const left = Math.max(0, (pin.x - x) * k), right = Math.min(width, (pin.x + pin.w - x) * k);
+    const { box = pin, name } = pin, from = pin.x ?? box.x, to = pin.x === undefined ? box.right : pin.x + pin.w;
+    const left = Math.max(0, (from - x) * k), right = Math.min(width, (to - x) * k);
     const near = pin.top === undefined ? y > pin.from : pin.top < bottom, top = pin.top === undefined ? 6 : Math.max(6, (pin.top - y) * k - 10);
-    show(pin, share > 0 && near && y < pin.to && right - left > pin.text.length * 7 + 8, (left + right) / 2, top);
+    const fits = right - left > pin.text.length * 7 + 8;
+    const inCircuit = near && y < pin.to && fits;
+    // In the logic drawing, only once the name inside the box is no longer all in view.
+    const inLogic = name && fits && y > box.y && y < box.bottom && (name.y < y || name.bottom > bottom || name.x < x || name.right > end);
+    show(pin, (inCircuit ? share : 0) + (inLogic ? 1 - share : 0), (left + right) / 2, share < 0.5 ? 6 : top);
   }
   for (const pin of rowPins) {
-    show(pin, share > 0 && k > 0.4 && x > pin.x && x < pin.to && pin.y > y + 34 / k && pin.y < bottom - 12 / k, 6, (pin.y - y) * k);
+    show(pin, k > 0.4 && x > pin.x && x < pin.to && pin.y > y + 34 / k && pin.y < bottom - 12 / k ? share : 0, 6, (pin.y - y) * k);
   }
 }
 // The view that shows an area, with some space around it.
@@ -88,6 +118,12 @@ function jump(to) {
   applyView();
 }
 function fit() { jump(around(BOUNDS)); fitted = true; }
+// The opening view. On a phone the whole map is too small to read, so start at the low registers.
+function home() {
+  if (!narrow()) return fit();
+  const k = 0.2, { width, height } = size();
+  jump({ x: 3500 - width / k / 2, y: 1950 - height / k / 2, k });
+}
 // Fly to another view. Long trips pull back on the way, so you can see where you are going.
 // The path is from van Wijk and Nuij, "Smooth and efficient zooming and panning" (2003).
 function glide(to) {
@@ -130,8 +166,13 @@ function zoom(factor, px = size().width / 2, py = size().height / 2) {
 }
 // Zoom in on a typical piece of the selected part, down to its circuit.
 function closeUp() {
-  if (state.view === "logic") setView("auto");
-  glide(around(CIRCUIT.areaOf(state.id, state.reg), 1.4));
+  if (state.view === "logic" || state.peek) setView("auto");
+  const to = around(CIRCUIT.areaOf(state.id, state.reg), 1.4), least = fitZoom();
+  if (to.k < least) {                          // never smaller than the whole map
+    const { width, height } = size();
+    Object.assign(to, { x: to.x + (width / to.k - width / least) / 2, y: to.y + (height / to.k - height / least) / 2, k: least });
+  }
+  glide(to);
 }
 
 const pointers = new Map();
@@ -195,16 +236,21 @@ function render() {
   for (const b of document.querySelectorAll("#modes button")) b.setAttribute("aria-pressed", b.dataset.mode === mode.id);
   for (const b of document.querySelectorAll("#paths button")) b.setAttribute("aria-pressed", b.dataset.path === id);
   for (const r of REGS) {
-    for (const g of map.querySelectorAll(`.reg[data-id="${r.id}"]`)) g.classList.toggle("off", bankFor(r.n, mode.bank) !== r.b);
+    for (const g of map.querySelectorAll(`.reg[data-id="${r.id}"]`)) {
+      const off = bankFor(r.n, mode.bank) !== r.b;
+      g.classList.toggle("off", off);
+      g.classList.toggle("copy", !!reg && r.n === reg.n && r !== reg);  // the other registers with this name
+      g.setAttribute("tabindex", off ? -1 : 0);  // the tab key skips registers this mode cannot reach
+    }
   }
   for (const g of map.querySelectorAll(".spsr")) g.classList.toggle("off", +g.dataset.bank !== mode.bank);
   for (const t of map.querySelectorAll(".mbit")) t.textContent = mode.bits[4 - t.dataset.bit];
   CIRCUIT.render(mode, reg);
   LOGIC.render(mode, reg);
   for (const [name, svg] of Object.entries(layers)) {
-    const own = name === "logic" ? LOGIC_PART[id] || id : id;
+    const own = (name === "logic" ? LOGIC_PART : CIRCUIT_PART)[id] || id;
     svg.dataset.focus = name === "logic" && id === "st" ? "" : FOCUS[id] || "";
-    for (const g of svg.querySelectorAll("[data-id]")) g.classList.toggle("on", g.dataset.id === own);
+    for (const g of svg.querySelectorAll("[data-id]")) g.classList.toggle("on", g.dataset.id === own || g.dataset.also.split(" ").includes(own));
   }
   for (const { id: own, e } of columnPins) {
     const reg = REGS.find((r) => r.id === own), bank = BANKS.findIndex((b) => own === `spsr_${b.id}`);
@@ -213,17 +259,25 @@ function render() {
   }
   renderProgram(mode, id);
   describe();
-  history.replaceState(null, "", `#${state.view === "auto" ? "" : state.view + "/"}${mode.id}/${id}`);
+  saveHash();
+}
+// Keep the link up to date: the drawing if it is fixed, the mode, the part, and where the camera is.
+function saveHash() {
+  const { width, height } = size(), { x, y, k } = view;
+  const place = fitted ? "" : `/${Math.round(x + width / k / 2)},${Math.round(y + height / k / 2)},${+k.toPrecision(3)}`;
+  history.replaceState(null, "", `#${state.view === "auto" ? "" : state.view + "/"}${state.mode.id}/${state.id}${place}`);
 }
 
 // The text about the selected part, and the button that swaps the drawings.
 function describe() {
   const { id, front } = state, reg = REGS.find((r) => r.id === id);
   const { info } = front === "logic" ? LOGIC : CIRCUIT;
-  const [name, text, source] = reg ? [reg.id + (ALIAS[reg.n] || ""), ...describeRegister(reg)] : info[id];
+  const [name, text, source] = reg ? [reg.id + (ALIAS[reg.n] || ""), ...(front === "logic" ? describeRegister : describeCell)(reg)] : info[id];
+  const copies = reg ? REGS.filter((r) => r.n === reg.n).length - 1 : 0;
   byId("name").textContent = name;
-  byId("text").textContent = text;
-  byId("note").textContent = `In the circuit: ${compare(id)}`;
+  byId("text").textContent = /phase [12]/.test(text) ? `${text} ${PHASES}` : text;
+  byId("note").textContent = (compare(id) && `In the circuit: ${compare(id)}`) + (reg && front === "logic" ? " Bold: every way in and out." : "")
+    + (copies ? ` Purple: the ${copies > 1 ? `${copies} other r${reg.n}s` : `other r${reg.n}`}.` : "");
   byId("swap").firstChild.textContent = front === "logic" ? "Show the circuit here" : "Show the logic here";
   const src = byId("source");
   src.replaceChildren();
@@ -237,7 +291,7 @@ function describe() {
 }
 
 // The registers a program can name, and which physical one each is in this mode.
-const slots = [...range(0, 7), "CPSR", ...range(8, 15), "SPSR"].map((what) => {
+const slots = [...range(0, 15), "CPSR", "SPSR"].map((what) => {
   const b = document.createElement("button"), name = document.createElement("b"), physical = document.createElement("span");
   b.type = "button";
   b.append(name, physical);
@@ -248,11 +302,14 @@ const slots = [...range(0, 7), "CPSR", ...range(8, 15), "SPSR"].map((what) => {
 });
 function renderProgram(mode, id) {
   byId("program-title").textContent = `What a program sees in ${mode.name} mode`;
+  byId("mode-text").textContent = mode.text;
+  // Who else uses the register, if this mode has no copy of its own.
+  const sharedBy = (n) => (n === 13 || n === 14 ? "User/Sys" : n >= 8 && n <= 12 ? "not FIQ" : "all modes");
   for (const { what, b, physical } of slots) {
     const bank = typeof what === "number" ? bankFor(what, mode.bank) : what === "SPSR" ? mode.bank : 0;
     b.dataset.id = typeof what === "number" ? REGS.find((r) => r.n === what && r.b === bank).id
-      : what === "CPSR" ? "M" : bank ? `spsr_${BANKS[bank].id}` : "copy";
-    physical.textContent = what === "SPSR" ? (bank ? `SPSR_${BANKS[bank].id}` : "none") : bank ? b.dataset.id : "shared";
+      : what === "CPSR" ? "M" : bank ? `spsr_${BANKS[bank].id}` : "nospsr";
+    physical.textContent = what === "SPSR" ? (bank ? `SPSR_${BANKS[bank].id}` : "none") : bank ? b.dataset.id : sharedBy(what);
     b.classList.toggle("own", bank > 0);
     b.setAttribute("aria-pressed", b.dataset.id === id);
   }
@@ -272,21 +329,42 @@ function select(id) {
 // Change drawing. The camera stays where it is.
 function setView(name) {
   state.view = name;
+  state.peek = null;
   if (name === "logic" && state.id === "st") state.id = "r0";  // the logic view has no storage loops
-  map.classList.add("swapping");               // fade between them
+  crossfade();
+}
+function crossfade() {
+  map.classList.add("swapping");
   setTimeout(() => map.classList.remove("swapping"), 250);
   render();
   applyView();
 }
-const swap = () => setView(state.front === "logic" ? "circuit" : "logic");
+// In auto, this only looks at the other drawing for now. Pressing it again, zooming to where auto
+// would show that drawing anyway, or Fit all go back to normal.
+function swap() {
+  const other = state.front === "logic" ? "circuit" : "logic";
+  if (state.view !== "auto") return setView(other);
+  state.peek = state.peek ? null : other;
+  crossfade();
+}
+function showAll() {
+  state.peek = null;
+  fit();
+}
 
 function readHash() {
   // #irq/r14_irq, or #logic/irq/r14_irq and #circuit/irq/r14_irq to stay in one drawing.
   const parts = location.hash.slice(1).split("/");
   const name = [...VIEWS, "both"].includes(parts[0]) ? parts.shift() : "auto";
-  const [mode, id] = parts;
+  const [mode, id, place = ""] = parts;
   state.mode = MODES.find((m) => m.id === mode) || state.mode;
   state.view = VIEWS.includes(name) ? name : "auto";
+  state.peek = null;
+  const [x, y, zoomed] = place.split(",").map(Number);
+  if (zoomed > 0 && Number.isFinite(x + y + zoomed)) {
+    const { width, height } = size(), k = Math.min(MAX_ZOOM, Math.max(0.04, zoomed));
+    jump({ x: x - width / k / 2, y: y - height / k / 2, k });
+  }
   select(Object.hasOwn(INFO, id) || REGS.some((r) => r.id === id) ? id : state.id);
   applyView();
 }
@@ -297,12 +375,14 @@ window.addEventListener("keydown", (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === "+" || e.key === "=") zoom(1.3);
   if (e.key === "-") zoom(1 / 1.3);
-  if (e.key === "0") fit();
+  if (e.key === "0") showAll();
+  const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] || [0, 0];
+  if (dx || dy) { e.preventDefault(); jump({ x: view.x + (dx * 80) / view.k, y: view.y + (dy * 80) / view.k }); }
   if (e.key === "c" || e.key === "C") swap();
 });
 byId("zoom").addEventListener("click", (e) => {
   const z = e.target.dataset.zoom;
-  if (z === "fit") fit(); else if (z === "cell") closeUp(); else if (z) zoom(z === "in" ? 1.3 : 1 / 1.3);
+  if (z === "fit") showAll(); else if (z === "cell") closeUp(); else if (z) zoom(z === "in" ? 1.3 : 1 / 1.3);
 });
 byId("swap").addEventListener("click", swap);
 for (const m of MODES) {
@@ -313,19 +393,25 @@ for (const m of MODES) {
     // Follow the selection to whichever copy the new mode uses.
     const reg = REGS.find((r) => r.id === state.id);
     if (reg) state.id = REGS.find((r) => r.n === reg.n && r.b === bankFor(reg.n, m.bank)).id;
-    if (state.id.startsWith("spsr_")) state.id = m.bank ? `spsr_${BANKS[m.bank].id}` : "M";
+    if (state.id.startsWith("spsr_") || state.id === "nospsr") state.id = m.bank ? `spsr_${BANKS[m.bank].id}` : "nospsr";
     render();
   });
   byId("modes").append(b);
 }
-for (const [id, name] of [["st", "Storage"], ["alu", "Write"], ["a", "Read A"], ["bb", "Read B"], ["pc", "PC path"], ["bank", "Mode"]]) {
+for (const [id, name] of [["st", "Storage"], ["alu", "ALU bus"], ["a", "A bus"], ["bb", "B bus"], ["pc", "PC path"], ["bank", "Bank select"]]) {
   const b = document.createElement("button");
   b.type = "button"; b.textContent = name; b.dataset.path = id; b.className = FOCUS[id];
-  // A second click goes back to the plain view.
-  b.addEventListener("click", () => select(state.id === id ? "r0" : id));
+  // A second click goes back to what was selected before.
+  b.addEventListener("click", () => {
+    if (state.id === id) return select(state.before);
+    if (!FOCUS[state.id]) state.before = state.id;
+    select(id);
+  });
   byId("paths").append(b);
 }
 for (const b of document.querySelectorAll("#views button")) b.addEventListener("click", () => setView(b.dataset.view));
 fit();
+measureNames();
+home();
 readHash();
 window.addEventListener("hashchange", readHash);

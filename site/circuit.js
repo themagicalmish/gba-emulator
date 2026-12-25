@@ -252,7 +252,7 @@ function drawModeDecoder(g) {
 }
 
 function drawDecoderLines() {
-  const mode = part("bank", "Mode");
+  const mode = part("bank", "Bank select");
   BANK_LINES.forEach(([name], i) => {
     const y = MODE_Y + i * MODE_STEP;
     // Stop at the last column that listens.
@@ -262,10 +262,10 @@ function drawDecoderLines() {
     hit(mode, d, 13);
     label(mode, PSR_X - 60, y - 2, name, "tiny end");
   });
-  label(mode, END + 170, MODE_Y - 14, "Mode lines", "big");
+  label(mode, END + 170, MODE_Y - 14, "Bank select", "big");
   drawModeDecoder(mode);
 
-  const sel = part("sel", "Decoders");
+  const sel = part("sel", "Register select");
   for (const { cls, y, name, phase } of BANDS) {
     el("rect", { x: -150, y: y - 8, width: END + 164, height: 192, rx: 6, class: "typ frame" }, sel);
     let d = "";
@@ -300,7 +300,7 @@ function drawBuses() {
   const bus = (g, f, cls) => rows(f).forEach((d) => { wire(g, d, `${cls} bus`); hit(g, d); });
 
   const { mul, alu: xalu, shift, write, fetch } = BLOCKS;
-  const alu = part("alu", "ALU bus"), a = part("a", "A bus"), b = part("bb", "B bus");
+  const alu = part("alu", "ALU bus", { tab: -1 }), a = part("a", "A bus", { tab: -1 }), b = part("bb", "B bus", { tab: -1 });
   // Out of the ALU, back past the registers and on to the address register.
   bus(alu, (y) => line([xalu + 140, y + 46], [xalu + 140, y + ALU], [ADDR.node + 90, y + ALU]), "wr");
   fill(alu, BITS.map((i) => arrow(END + 122, rowY(i) + ALU, "l")).join(""), "wr");
@@ -320,10 +320,11 @@ function drawBuses() {
     label(layer, END + 141, y + 54, bit, "num mid");
   }
   // The shifter's output, bit by bit, to the ALU.
-  wire(layer, BITS.map((i) => line([shift + 60, rowY(i) + 54], [xalu + 100, rowY(i) + 54])).join(""), "plain");
-  fill(layer, BITS.map((i) => arrow(xalu + 100, rowY(i) + 54, "l")).join(""), "plain");
+  const shifted = part("xshift", "Shifter to ALU", { also: "xalu", tab: -1 });
+  bus(shifted, (y) => line([shift + 60, y + 54], [xalu + 100, y + 54]), "plain link shifted");
+  fill(shifted, BITS.map((i) => arrow(xalu + 100, rowY(i) + 54, "l")).join(""), "plain link shifted");
   // The data pins: out of the write data register, and in to the pipeline and read data block.
-  const data = part("data", "Data pins");
+  const data = part("data", "Data pins", { tab: -1 });
   bus(data, (y, bit) => line([write + 130, y + 46], [write + 130, y + DATA], [dataX(bit), y + DATA], [dataX(bit), MEM.y]) + line([fetch + 130, y + DATA], [fetch + 130, y + 54]), "plain");
   fill(data, BITS.map((i) => dot(fetch + 130, rowY(i) + DATA) + arrow(fetch + 130, rowY(i) + 54, "d")
     + arrow(dataX(i), MEM.y, "d", 5) + arrow(dataX(i), MEM.y - 14, "u", 5)   // both ways
@@ -335,12 +336,12 @@ function drawBuses() {
   label(data, PIN_X, BOTTOM + 38, "Data pins", "side mid");
   label(data, PIN_X + 44, MEM.y - 30, "data, to and from memory", "side end");
   // The address pins: from the address register down to memory.
-  const pins = part("apins", "Address pins"), out = ADDR.node - 206;
+  const pins = part("apins", "Address pins", { tab: -1 }), out = ADDR.node - 206;
   bus(pins, (y, bit) => line([out, y + NODE], [addressX(bit), y + NODE], [addressX(bit), MEM.y]), "plain");
   fill(pins, BITS.map((i) => arrow(addressX(i), MEM.y, "d", 5)).join(""), "plain");
   label(pins, addressX(0) + 16, MEM.y - 30, "addresses, to memory", "side");
   // Instructions to the decoder: down, under everything else, and up into the control block.
-  const instr = part("xfetch", "Instructions to the decoder");
+  const instr = part("xfetch", "Instructions to the decoder", { tab: -1 });
   for (const i of BITS) {
     const x = fetch + 45 + i * 10, under = BOTTOM + 410 + i * 8, up = -1160 - i * 8;
     const d = line([x, BOTTOM + 6], [x, under], [up, under], [up, CTL.y + CTL.h]);
@@ -419,12 +420,12 @@ function drawHoldLatch() {
     dots += cell.dots;
     out += line([node - 52, q], [node - 60, q], [node - 60, y + FEED], [i ? (i === 31 ? -310 : -242) : -258, y + FEED]);
   }
-  wire(g, gates + line([ctl, phase], [ctl, BOTTOM - 20]), "plain");
+  wire(g, gates + line([ctl, phase], [ctl, BOTTOM - 20]), "plain loop");
   fill(g, taps + dot(ctl, phase), "plain");
-  wire(g, store, "st");
-  inverters(g, tri, pair, "st");
-  fill(g, dots, "st");
-  wire(g, out, "plain");
+  wire(g, store, "st loop");
+  inverters(g, tri, pair, "st loop");
+  fill(g, dots, "st loop");
+  wire(g, out, "plain loop");
   label(g, ctl + 3, TOP - 18, "phase 1", "tiny");
   label(g, HOLD.x + HOLD.w / 2, BOTTOM + 38, "Latch", "side mid");
 }
@@ -454,7 +455,7 @@ function drawAddressRegister() {
   wire(g, store, "st");
   inverters(g, tri, pair, "st");
   fill(g, dots, "st");
-  wire(g, out, "plain");
+  wire(g, out, "plain loop");
   fill(g, pins, "plain");
   label(g, ADDR.x + ADDR.w / 2, BOTTOM + 38, "Address register", "side mid");
   label(g, -405, BOTTOM + 84, "Dashed outline: a typical circuit, not ARM's own", "side mid");
@@ -503,7 +504,7 @@ function drawStatus() {
     if (b) { parent.classList.add("spsr"); parent.dataset.bank = b; }
     for (const id of ["N", "Z", "C", "V", "R", "I", "F", "T", "M"]) {
       const bits = BITS.filter((i) => FIELD(i) === id), hi = Math.max(...bits);
-      const g = b ? parent : part(id, INFO[id][0], parent);
+      const g = b ? parent : part(id, INFO[id][0], { parent });
       el("rect", { x: x + 2, y: rowY(hi) + 1, width: width - 4, height: bits.length * RH - 2, class: id === "R" ? "box ghost" : `box typ ${id === "M" ? "md" : "st"}` }, g);
       if (id === "R") {
         label(g, 0, 0, "reserved", "side mid").setAttribute("transform", `translate(${x + width / 2 + 9} ${rowY(hi) + bits.length * RH / 2}) rotate(-90)`);
@@ -558,22 +559,30 @@ function drawStatus() {
   // the ALU, and the rest run underneath to and from the control block.
   const text = (y, words) => label(layer, PSR_X - 192, y, words, "io end");
   for (const bit of [31, 30, 29, 28]) {
-    const y = rowY(bit) + 30;
-    wire(layer, line([BLOCKS.alu + 165, y], [PSR_X, y]), "plain");
-    fill(layer, arrow(PSR_X, y, "r"), "plain");
+    const y = rowY(bit) + 30, d = line([BLOCKS.alu + 165, y], [PSR_X, y]);
+    const g = part("xalu", `New ${BIT_NAMES[bit]} flag`, { also: bit === 29 ? "C xshift" : BIT_NAMES[bit], tab: -1 });
+    wire(g, d, "plain link");
+    hit(g, d);
+    fill(g, arrow(PSR_X, y, "r"), "plain link");
     text(y - 5, bit === 29 ? "ALU or shifter" : "from ALU");
     text(y + 32, "to conditions");
   }
   // The shifter's carry out joins the C wire.
-  wire(layer, line([BLOCKS.shift + 165, rowY(29) + 46], [BLOCKS.shift + 165, rowY(29) + 30]), "plain");
-  fill(layer, dot(BLOCKS.shift + 165, rowY(29) + 30), "plain");
+  const carry = part("xshift", "New C flag, from the shifter", { also: "C", tab: -1 });
+  const up29 = line([BLOCKS.shift + 165, rowY(29) + 46], [BLOCKS.shift + 165, rowY(29) + 30]);
+  wire(carry, up29, "plain link");
+  hit(carry, up29);
+  fill(carry, dot(BLOCKS.shift + 165, rowY(29) + 30), "plain link");
   const links = [...[31, 30, 29, 28, 7, 6, 5].map((bit) => [bit, true]), ...[7, 6, 5, 4, 3, 2, 1, 0].map((bit) => [bit, false])];
   links.forEach(([bit, out], k) => {
     const y = rowY(bit) + (out ? FEED : 30), x = PSR_X - 64 - k * 8, under = BOTTOM + 124 + k * 8, up = -1020 - k * 8;
     const d = line([PSR_X, y], [x, y], [x, under], [up, under], [up, CTL.y + CTL.h]);
-    wire(layer, d, "plain");
-    fill(layer, out ? arrow(up, CTL.y + CTL.h, "u") : arrow(PSR_X, y, "r"), "plain");
-    label(layer, up + 14, under - 1, `${out ? "" : "new "}${BIT_NAMES[bit] || `mode bit ${bit}`}`, "tiny");
+    const name = `${out ? "" : "new "}${BIT_NAMES[bit] || `mode bit ${bit}`}`;
+    const g = part("xctl", out ? `${name}, to control` : `${name}, from control`, { also: FIELD(bit), tab: -1 });
+    wire(g, d, "plain link");
+    hit(g, d);
+    fill(g, out ? arrow(up, CTL.y + CTL.h, "u") : arrow(PSR_X, y, "r"), "plain link");
+    label(g, up + 14, under - 1, name, "tiny");
   });
   for (const bit of [7, 6, 5]) {
     text(rowY(bit) + 34, "from control");
@@ -623,7 +632,7 @@ function drawSurroundings() {
   label(g, x0 + 20, 316, "Register bank:", "banktitle");
   label(g, x0 + 20, 366, "status registers", "banktitle");
   const top = TOP - 170;
-  for (const [id, names] of [["mul", ["Multiplier"]], ["alu", ["ALU"]], ["shift", ["Barrel", "shifter"]], ["write", ["Write", "data"]]]) {
+  for (const [id, names] of [["mul", ["Multiplier"]], ["alu", ["ALU"]], ["shift", ["Barrel", "shifter"]], ["write", ["Write data", "register"]]]) {
     emptyBlock(`x${id}`, BLOCKS[id], top, BLOCK_W, BOTTOM + 6 - top, names, "large", 150);
   }
   emptyBlock("xfetch", BLOCKS.fetch, top, FETCH_W, BOTTOM + 6 - top, ["Instruction pipeline", "Read data register", "Thumb controller"], "large", 160);
@@ -669,16 +678,16 @@ function areaOf(id, regId) {
   if (BLOCKS[id.slice(1)]) return { x: BLOCKS[id.slice(1)], y: top, w: id === "xfetch" ? FETCH_W : BLOCK_W, h: BOTTOM + 6 - top };
   switch (id) {
     case "st": return cellAndNext(at, y, false);
-    case "alu": case "a": case "bb": return cellAndNext(at, y, true);
+    case "alu": case "a": case "bb": case "regbank": return cellAndNext(at, y, true);
     case "pc": return { x: ADDR.x, y, w: CW - ADDR.x, h: RH * 2 };
     case "addr": return { x: ADDR.x, y, w: ADDR.w, h: RH };
     case "hold": return { x: HOLD.x, y, w: HOLD.w, h: RH };
-    case "incr": return { x: INCR.x, y, w: INCR.w, h: RH };
+    case "incr": return { x: INCR.x, y: rowY(2), w: INCR.w, h: BOTTOM + 20 - rowY(2) };  // where +2 and +4 come in
     case "pre": return { x: END + 10, y, w: 94, h: RH };
     case "load": return { x: -610, y: 845, w: 570, h: TOP - 845 };
     case "sel": return { x: column.x - 10, y: 275, w: CW + 20, h: 600 };
     case "bank": return { x: PSR_X - 60, y: 268, w: 666, h: 380 };
-    case "copy": return { x: PSR_X, y: rowY(31), w: psrX(1) + PSR_W - PSR_X, h: RH };
+    case "copy": case "nospsr": return { x: PSR_X, y: rowY(31), w: psrX(1) + PSR_W - PSR_X, h: RH };
     case "data": return { x: PIN_X - 60, y, w: 320, h: RH * 3 };
     case "apins": return { x: -970, y, w: 290, h: RH * 3 };
     case "xctl": return CTL;
@@ -686,7 +695,7 @@ function areaOf(id, regId) {
     case "xint": return XINT;
     case "nirq": case "nfiq": case "nreset": case "abort": return { x: CTL.x, y: XINT.y, w: CTL.w, h: CTL.y + 160 };
   }
-  return BOUNDS;                               // the register bank
+  return cellAndNext(at, y, false);            // nothing selected: an example cell
 }
 // One cell, or that and a neighbour, so that a bus can be seen running from one to the next.
 function cellAndNext(at, y, pair) {
@@ -700,7 +709,7 @@ function cellAndNext(at, y, pair) {
 const pinned = [
   ...COLS.map((r) => ({ id: r.id, text: r.id, x: r.n === 15 ? r.x - 52 : r.x, w: r.n === 15 ? CW + 52 : CW, from: 150, to: BOTTOM })),
   ...BANKS.map((bank, b) => ({ id: b ? `spsr_${bank.id}` : "M", text: b ? `SPSR_${bank.id}` : "CPSR", x: psrX(b), w: b ? PSR_W : CPSR_W, from: TOP - 15, to: BOTTOM })),
-  ...[["xmul", "Multiplier"], ["xalu", "ALU"], ["xshift", "Barrel shifter"], ["xwrite", "Write data"], ["xfetch", "Instruction pipeline"]]
+  ...[["xmul", "Multiplier"], ["xalu", "ALU"], ["xshift", "Barrel shifter"], ["xwrite", "Write data register"], ["xfetch", "Instruction pipeline"]]
     .map(([id, text]) => ({ id, text, x: BLOCKS[id.slice(1)], w: id === "xfetch" ? FETCH_W : BLOCK_W, from: TOP - 60, to: BOTTOM })),
   { id: "hold", text: "Latch", x: HOLD.x, w: HOLD.w, top: TOP - 30, to: BOTTOM },
   { id: "addr", text: "Address register", x: ADDR.x, w: ADDR.w, top: TOP - 30, to: BOTTOM },

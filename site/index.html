@@ -13,24 +13,27 @@
 <header>
   <h1>ARM7TDMI</h1>
   <div id="views" role="group" aria-label="View">
+    <span class="group-name" aria-hidden="true">View</span>
     <button type="button" data-view="auto" title="Logic from far away, circuit close up">Auto</button>
-    <button type="button" data-view="logic">Logic</button>
-    <button type="button" data-view="circuit">Circuit</button>
+    <button type="button" data-view="logic" title="Always the block diagram">Logic</button>
+    <button type="button" data-view="circuit" title="Always the circuit">Circuit</button>
   </div>
-  <div id="modes" role="group" aria-label="CPU mode"></div>
-  <div id="paths" role="group" aria-label="Highlight"></div>
-  <div id="zoom" role="group" aria-label="Zoom">
-    <button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
-    <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
-    <button type="button" data-zoom="cell">Close-up</button>
-    <button type="button" data-zoom="fit">Fit</button>
-  </div>
+  <div id="modes" role="group" aria-label="CPU mode"><span class="group-name" aria-hidden="true">CPU mode</span></div>
+  <div id="paths" role="group" aria-label="Highlight"><span class="group-name" aria-hidden="true">Highlight</span></div>
 </header>
 <main id="map">
   <svg id="logic" role="group" aria-label="CPU block diagram"></svg>
   <svg id="circuit" role="group" aria-label="CPU circuit"></svg>
   <div id="pins" aria-hidden="true"></div>
-  <button type="button" id="swap"><span></span><kbd>C</kbd></button>
+  <div id="tools">
+    <div id="zoom" role="group" aria-label="Zoom">
+      <button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
+      <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
+      <button type="button" data-zoom="cell">Close-up</button>
+      <button type="button" data-zoom="fit">Fit</button>
+    </div>
+    <button type="button" id="swap"><span></span><kbd>C</kbd></button>
+  </div>
   <noscript>This map needs JavaScript to draw itself.</noscript>
 </main>
 <footer>
@@ -41,6 +44,7 @@
   </div>
   <section id="program" aria-labelledby="program-title">
     <h2 id="program-title"></h2>
+    <p id="mode-text" aria-live="polite"></p>
     <div id="slots"></div>
   </section>
 </footer>

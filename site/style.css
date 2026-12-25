@@ -1,12 +1,12 @@
 :root {
   --bg: #fff; --ink: #1a1a1a; --muted: #6b6b6b; --wire: #a3a3a3; --hair: #dedede; --faint: #d6d6d6; --hover: #f5f5f5;
-  --accent: #0b62d6; --tint: #e6effc;
+  --accent: #1a1a1a; --tint: #fff4cc; --off: #858585;  /* selection is not one of the wire colours */
   --wr: #c2410c; --ra: #0b62d6; --rb: #0f7b4f; --pc: #9a6700; --md: #8b2fc9;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #121212; --ink: #ededed; --muted: #a0a0a0; --wire: #6a6a6a; --hair: #333; --faint: #383838; --hover: #1b1b1b;
-    --accent: #78b0ff; --tint: #1b2c45;
+    --accent: #ededed; --tint: #4a3f14; --off: #7d7d7d;
     --wr: #ff9360; --ra: #78b0ff; --rb: #5fd39c; --pc: #e3b341; --md: #cf94ff;
   }
 }
@@ -20,7 +20,9 @@ body {
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 20px; }
 h1 { font-size: 14px; font-weight: 600; margin: 0; }
 #views, #modes, #paths { display: flex; flex-wrap: wrap; gap: 2px; }
-#zoom { margin-left: auto; display: flex; gap: 2px; }
+.group-name { align-self: center; margin-right: 4px; font-size: 12px; font-weight: 600; }
+#tools { position: absolute; right: 20px; bottom: 14px; display: grid; gap: 6px; justify-items: end; }
+#zoom { display: flex; gap: 2px; background: var(--bg); border: 1px solid var(--hair); border-radius: 5px; }
 button {
   font: inherit; color: var(--muted); background: none; border: 0; border-radius: 5px;
   padding: 4px 7px; cursor: pointer;
@@ -39,9 +41,9 @@ main.dragging { cursor: grabbing; }
 /* Names that stay at the edges of the circuit when zoomed in */
 #pins { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 #pins span { position: absolute; left: 0; top: 0; padding: 1px 5px; border-radius: 4px; white-space: nowrap; background: var(--bg); border: 1px solid var(--hair); font: 11.5px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--ink); }
-#pins .off { color: var(--wire); }
+#pins .off { color: var(--off); }
 #pins .on { color: var(--accent); background: var(--tint); border-color: var(--accent); }
-#swap { position: absolute; right: 20px; bottom: 14px; padding: 6px 10px; color: var(--ink); background: var(--bg); border: 1px solid var(--hair); }
+#swap { padding: 6px 10px; color: var(--ink); background: var(--bg); border: 1px solid var(--hair); }
 #swap:hover { border-color: var(--accent); }
 kbd { font: 11px ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--muted); border: 1px solid var(--hair); border-radius: 3px; padding: 0 4px; margin-left: 8px; }
 @media (prefers-reduced-motion: reduce) { #map.swapping > svg { transition: none; } }
@@ -62,8 +64,19 @@ footer p { margin: 2px 0 0; max-width: 100ch; }
 #slots .own { border-color: var(--md); }
 #slots .own span { color: var(--md); }
 #slots button[aria-pressed="true"] { background: var(--tint); border-color: var(--accent); }
-@media (max-width: 1250px) { #program { display: none; } }
-@media (max-width: 700px) { footer { min-height: 270px; } }
+#program p { max-width: 644px; }
+@media (max-width: 1000px) { footer { flex-direction: column; gap: 14px; } }
+/* On a phone the page scrolls, so that the map keeps a useful height */
+@media (max-width: 700px), (max-height: 500px) {
+  body { height: auto; min-height: 100dvh; }
+  main { flex: none; height: 55dvh; min-height: 280px; }
+}
+@media (max-width: 700px) {
+  header { gap: 4px 12px; padding: 8px 14px; }
+  footer { padding: 10px 14px 16px; }
+  #program { width: 100%; }
+  #slots { grid-template-columns: repeat(6, 1fr); }
+}
 
 #paths button::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: var(--c); }
 
@@ -104,25 +117,26 @@ footer p { margin: 2px 0 0; max-width: 100ch; }
 .reg:hover > .bg { fill: var(--hover); }
 .on > .bg, .on > .box { fill: var(--tint); }
 .on > .en, .live { stroke-width: calc(var(--thin) * 2.2); }
-[data-id]:focus-visible > .bg, [data-id]:focus-visible > .box { stroke: var(--accent); stroke-width: 6; }
+[data-id]:focus-visible > .bg, [data-id]:focus-visible > .box { stroke: var(--accent); stroke-width: calc(var(--line, var(--thin)) * 3); }
 
 /* Logic view. Sizes are in map units, about five to a pixel when fitted to the screen. */
 #map .logic text { font-size: 60px; fill: var(--ink); pointer-events: none; }
 #map .logic .title { font-size: 72px; font-weight: 600; }
-#map .logic .note { font-size: 44px; fill: var(--muted); }
+#map .logic .note { font-size: 52px; fill: var(--muted); }
+#map .logic .small { font-size: 44px; }
 #map .logic .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 #map .logic .bit { font-size: 50px; }
 #map .logic .mbit { fill: var(--md); }
 #map .logic .buslabel { font-size: 46px; font-weight: 600; fill: var(--c); }
 #map .logic .note.pc { fill: var(--c); }
 .logic .w { stroke-width: var(--line); }
-.logic .ctl { stroke-dasharray: 22 14; }
+.logic .ctl { stroke-dasharray: 0 calc(var(--line) * 2.4px); stroke-linecap: round; }  /* dots: dashes mean a stand-in circuit */
 .logic .box { stroke: var(--ink); stroke-width: var(--line); }
-.logic .ghost { stroke: var(--wire); stroke-dasharray: 16 14; }
+.logic .ghost { stroke: var(--hair); }
 .logic .tick { stroke: var(--hair); stroke-width: var(--line); }
 .logic .plain { --c: var(--wire); }
-.logic .on > .w { stroke-width: calc(var(--line) * 2); }
-.logic .on > .plain { --c: var(--ink); }
+.logic .on .w { stroke-width: calc(var(--line) * 2); }
+.logic .on .plain { --c: var(--ink); }
 .logic [data-id]:hover > .box, .logic .on > .box { stroke: var(--accent); }
 .path { fill: none; stroke: var(--c); stroke-width: calc(var(--line) * 2.4); pointer-events: none; }
 
@@ -140,7 +154,7 @@ footer p { margin: 2px 0 0; max-width: 100ch; }
 
 /* Registers the current mode cannot reach */
 .off .w, .off .f { --c: var(--faint); }
-#map .off text { fill: var(--faint); }
+#map .off text { fill: var(--off); }
 #map .off .box { stroke: var(--faint); }
 
 /* One signal path picked out */
@@ -151,4 +165,13 @@ footer p { margin: 2px 0 0; max-width: 100ch; }
 #map svg[data-focus="rb"] .rb { --c: var(--rb); }
 #map svg[data-focus="pc"] .pc { --c: var(--pc); }
 #map svg[data-focus="md"] .md { --c: var(--md); }
+#map svg[data-focus="pc"] .loop { --c: var(--pc); }
+#map svg[data-focus="rb"] .shifted { --c: var(--rb); }
 #map svg:not([data-focus=""]) .off :is(.w, .f) { --c: var(--faint); }
+
+/* The other registers with the same name as the selected one, in the colour of bank select */
+#map .copy > .box { stroke: var(--md); }
+#map .copy > .edge { stroke: var(--md); stroke-width: 2; }
+/* Single wires in the circuit that belong to the selected part */
+.circuit .on > .link { --c: var(--ink); }
+.circuit .on > .w.link { stroke-width: calc(var(--thin) * 2.2); }

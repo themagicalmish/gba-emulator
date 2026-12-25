@@ -37,13 +37,20 @@ const LINKS = {
 // ------------------------------------------------------------------ hardware
 
 const MODES = [
-  { id: "usr", name: "User", bits: "10000", bank: 0 },
-  { id: "sys", name: "System", bits: "11111", bank: 0 },
-  { id: "fiq", name: "FIQ", bits: "10001", bank: 1 },
-  { id: "svc", name: "Supervisor", bits: "10011", bank: 2 },
-  { id: "abt", name: "Abort", bits: "10111", bank: 3 },
-  { id: "irq", name: "IRQ", bits: "10010", bank: 4 },
-  { id: "und", name: "Undefined", bits: "11011", bank: 5 },
+  { id: "usr", name: "User", bits: "10000", bank: 0,
+    text: "Where normal code runs. It is the only unprivileged mode, so it cannot change the mode or turn interrupts off." },
+  { id: "sys", name: "System", bits: "11111", bank: 0,
+    text: "Privileged, but uses exactly the same registers as User mode." },
+  { id: "fiq", name: "FIQ", bits: "10001", bank: 1,
+    text: "Entered when a fast interrupt arrives. Privileged. Has its own r8 to r14 and SPSR." },
+  { id: "svc", name: "Supervisor", bits: "10011", bank: 2,
+    text: "Entered on reset, or when a program runs SWI. Privileged. Has its own r13, r14 and SPSR." },
+  { id: "abt", name: "Abort", bits: "10111", bank: 3,
+    text: "Entered when a memory access is rejected. Privileged. Has its own r13, r14 and SPSR." },
+  { id: "irq", name: "IRQ", bits: "10010", bank: 4,
+    text: "Entered when a normal interrupt arrives. Privileged. Has its own r13, r14 and SPSR." },
+  { id: "und", name: "Undefined", bits: "11011", bank: 5,
+    text: "Entered when the CPU meets an instruction it does not recognise. Privileged. Has its own r13, r14 and SPSR." },
 ];
 // One column per bank, in the order of TRM Figure 2-3.
 const BANKS = [
@@ -87,20 +94,30 @@ function describeRegister({ n, b }) {
 }
 
 const CELL_SOURCE = "Furber slides 34 and 35, ARM1 die. An ARM1 and ARM2 cell: the ARM7TDMI's is unpublished and may differ";
+// What a register looks like in the circuit, where its cells can be seen.
+function describeCell({ n, b }) {
+  return [(b ? `Only connected in ${BANKS[b].name} mode. ` : "")
+    + "Each cell holds one bit in a loop of two inverters. The orange transistor writes it from the ALU bus. The blue and green ones read it onto the A and B buses, so two registers can be read at once. A write overpowers the inverter marked “weak”."
+    + (n === 15 ? " r15 also connects out to the PC bus and in from the incrementer bus." : ""), CELL_SOURCE];
+}
+// Added to any explanation that mentions a clock phase.
+const PHASES = "Each clock cycle has two halves: registers are read in phase 1 and written in phase 2.";
 const INFO = {
+  about: ["ARM7TDMI", "The Game Boy Advance's CPU. Click a part to see what it does. Zoom in anywhere, or double-click a part, to see the circuit it is made of. Faded registers are ones the current mode cannot reach.", ""],
   st: ["Storage", "Two inverters in a loop hold one bit: each one's output keeps the other in place. The upper one is weak, so a write can overpower it. Zoom in to see the transistors. The bank has 992 of these loops, 32 for each of its 31 registers. The address register, latch and status registers use loops too, but those are stand-ins.", "ARM cell slides 18 and 19, " + CELL_SOURCE],
-  alu: ["Write: the ALU bus", "One wire per bit, running past every register. A write line switches on one column's 32 write transistors, and those cells take the value on the bus. The bus also feeds the address register, for loads, stores and branches.", `TRM Figure 1-3, ${CELL_SOURCE}`],
-  a: ["Read: the A bus", "Carries the first register an instruction reads to the ALU or multiplier. The wires are charged high in phase 2. In phase 1, each cell in the chosen column either pulls its wire low or leaves it. Cells are read from the inverted side of the loop, so the wire carries the opposite of the stored bit.", `TRM Figure 1-3, ${CELL_SOURCE}`],
-  bb: ["Read: the B bus", "Carries the second register an instruction reads to the barrel shifter, multiplier or write data register. It has its own transistor in every cell, which is why two registers can be read at once. Loaded data and constants inside instructions also use this bus, but come from the pipeline and read data block.", `TRM Figure 1-3, ${CELL_SOURCE}`],
+  alu: ["ALU bus (write)", "One wire per bit, running past every register. A write line switches on one column's 32 write transistors, and those cells take the value on the bus. The bus also feeds the address register, for loads, stores and branches.", `TRM Figure 1-3, ${CELL_SOURCE}`],
+  a: ["A bus (read)", "Carries the first register an instruction reads to the ALU or multiplier. The wires are charged high in phase 2. In phase 1, each cell in the chosen column either pulls its wire low or leaves it. Cells are read from the inverted side of the loop, so the wire carries the opposite of the stored bit. Whatever takes the value has to allow for that, which is not drawn here.", `TRM Figure 1-3, ${CELL_SOURCE}`],
+  bb: ["B bus (read)", "Carries the second register an instruction reads to the barrel shifter, multiplier or write data register. It has its own transistor in every cell, which is why two registers can be read at once. Loaded data and constants inside instructions also use this bus, but come from the pipeline and read data block.", `TRM Figure 1-3, ${CELL_SOURCE}`],
   pc: ["PC path", "r15 has two extra connections per bit. An inverter drives the PC bus, which leads to the address register. It is needed because the cell is read from its inverted side. A transistor takes the next address from the incrementer bus, so the PC can move on while the ALU bus is busy with something else.", "TRM Figure 1-3 for the buses. ARM1 address bus for the circuit, which may differ on the ARM7TDMI"],
   addr: ["Address register", "Holds the address on the CPU's address pins. Three transistors per bit choose what to load, in phase 2: the ALU bus, the PC or the next address. It is separate from r15 because loads and stores need to put a data address there. The ARM1 and ARM6 have a fourth input, for exception addresses, which ARM's diagram of this CPU does not show.", "TRM Figure 1-3 for the connections, ARM1 address bus, ARM6 model 6.1.2. The circuit is a typical one, not ARM's"],
   incr: ["Address incrementer", "Works out the next address: 4 bytes on in ARM state, 2 in THUMB state. Each bit flips if a carry arrives from below, and passes the carry on if it was already 1. The +2 enters at bit 1 and the +4 at bit 2.", "TRM Figure 1-3 for the connections. The circuit is a typical one, not ARM's, and a real one may use a faster carry"],
-  hold: ["Incrementer input latch", "Holds the current address steady while the next one is worked out. It is open in phase 1, and the address register loads in phase 2. Without it, each new address would run straight back through the incrementer and the count would never settle.", "ARM1 address bus, Furber slide 19. The circuit is a typical one, not ARM's"],
+  hold: ["Incrementer input latch", "A latch is a store that either lets its input straight through (open) or holds the last value (closed). This one holds the current address steady while the next one is worked out. It is open in phase 1, and the address register loads in phase 2. Without it, each new address would run straight back through the incrementer and the count would never settle.", "ARM1 address bus, Furber slide 19. The circuit is a typical one, not ARM's"],
   load: ["Load control", "Control picks where the next address comes from, and whether r15 takes it too. Each gate lets that through only in phase 2. ARM's manual agrees that the address pins change in phase 2.", "TRM Figure 7-22 for the timing, ARM1 address bus. The gates are typical ones, not ARM's"],
-  sel: ["Decoders", "Each column has two gates for each of write, read A and read B. The first connects to the four bits of a register number, or their opposites, so it only switches on for its own number, and for its own mode if banked. Turning off the enable wire selects no register, so CMP writes nothing. The second gate waits for the clock: phase 1 to read, phase 2 to write.", "Furber slide 35 for the position, ARM1 bank for the enables and clock phases. The gates do the same job as the ARM1's but are not its exact ones"],
-  bank: ["Mode", "The five mode bits in the CPSR are decoded into one line per bank, and the banked columns need theirs to be on. This is why r13 can mean six different columns. Change the mode at the top to see which columns can be reached.", "TRM 2.6.1, 2.7.2. The gates are typical ones, not ARM's"],
+  sel: ["Register select", "Each column has two gates for each of write, read A and read B. The first connects to the four bits of a register number, or their opposites, so it only switches on for its own number, and for its own mode if banked. Turning off the enable wire selects no register, so CMP writes nothing. The second gate waits for the clock: phase 1 to read, phase 2 to write.", "Furber slide 35 for the position, ARM1 bank for the enables and clock phases. The gates do the same job as the ARM1's but are not its exact ones"],
+  bank: ["Bank select", "The five mode bits in the CPSR are decoded into one line per bank, and the banked columns need theirs to be on. This is why r13 can mean six different columns. A seventh line, “not FIQ”, connects the r8 to r12 that every other mode shares. Change the mode at the top to see which columns can be reached.", "TRM 2.6.1, 2.7.2. The gates are typical ones, not ARM's"],
   pre: ["Precharge", "Charges every A and B bus wire high in phase 2, so in phase 1 a cell only ever has to pull a wire low. One transistor per wire connects it to power, marked +. The reads are off in phase 2, so the two never fight.", "Furber slide 20. The circuit is a typical one, not ARM's"],
-  copy: ["Saving the CPSR", "On an exception the CPU copies the CPSR into the new mode's SPSR, and returning copies it back. The ARM6 is described differently: new values come through one selector, and a status register can be read onto the A bus, which is how MRS works. That route, and the timing of the save, restore and write lines, are not drawn.", "TRM 2.8.2, 2.8.3, ARM6 model 6.1.5 and 6.1.6. The circuit is a typical one, not ARM's"],
+  copy: ["Saving the CPSR", "On an exception the CPU copies the CPSR into the new mode's SPSR, and returning copies it back. All 12 bits in use are copied: the flags as well as I, F, T and the mode. The ARM6 is described differently: new values come through one selector, and a status register can be read onto the A bus, which is how MRS works. That route, and the timing of the save, restore and write lines, are not drawn.", "TRM 2.8.2, 2.8.3, ARM6 model 6.1.5 and 6.1.6. The circuit is a typical one, not ARM's"],
+  nospsr: ["No SPSR in this mode", "User and System have no SPSR, because no exception enters them, so there is never an earlier CPSR to save. The other five modes each have one. Choose one of them at the top to see it.", "TRM 2.6.1, 2.8.2"],
   regbank: ["Register bank", "The hardware that holds all 37 registers, with the wiring that picks between them. A program only sees part of it at a time, the ARM-state register set: r0 to r15, the CPSR and, in most modes, one SPSR. The columns are grouped by number as on the ARM1. The order within each group is a guess.", "TRM 2.6, Figure 1-3, ARM1 bank"],
   xalu: ["ALU (not covered yet)", "Does the arithmetic and logic. Takes one value from the A bus and one from the barrel shifter, sends the result back to the registers on the ALU bus, and updates the flags.", "TRM Figure 1-3"],
   xshift: ["Barrel shifter (not covered yet)", "Can shift the value on the B bus before it reaches the ALU. The last bit shifted out can become the C flag.", "TRM Figure 1-3"],
@@ -133,11 +150,11 @@ for (const bank of BANKS.slice(1)) {
 }
 // Shorter versions for the logic view, which does not show transistors.
 const LOGIC_INFO = {
-  alu: ["Write: the ALU bus", "Carries results into the bank. Loaded data comes this way too, after passing through the B bus, shifter and ALU. It also feeds the address register, for loads, stores and branches.", "TRM Figure 1-3"],
-  a: ["Read: the A bus", "Carries the first register an instruction reads to the ALU, or to the multiplier.", "TRM 6.5, Figure 1-3"],
-  bb: ["Read: the B bus", "Carries the second register an instruction reads to the barrel shifter, multiplier or write data register. Constants inside instructions and loaded data also use this bus, but do not come from the bank.", "TRM 6.5, Figure 1-3"],
-  pc: ["PC path", "The PC bus carries r15 to the address register, which drives the address pins. The incrementer bus brings the next address back to r15 and to the address register, so fetching can continue while the ALU does other work.", "TRM Figure 1-3, 6.5"],
-  sel: ["Register select", "Turns the register numbers in an instruction into signals that connect the right rows to the buses. Drawn once here, but writing, reading to A and reading to B each have their own. The circuit view shows all three.", "Logical model, not published in the TRM"],
+  alu: ["ALU bus (write)", "Carries results into the bank. Loaded data comes this way too, after passing through the B bus, shifter and ALU. It also feeds the address register, for loads, stores and branches. Drawn under the registers here, but it really runs through every one of them, as the A and B buses do.", "TRM Figure 1-3"],
+  a: ["A bus (read)", "Carries the first register an instruction reads to the ALU, or to the multiplier. A second register can be read at the same time, on the B bus.", "TRM 6.5, Figure 1-3"],
+  bb: ["B bus (read)", "Carries the second register an instruction reads to the barrel shifter, multiplier or write data register. It is separate from the A bus, so two registers can be read at the same time. Constants inside instructions and loaded data also use this bus, but do not come from the bank.", "TRM 6.5, Figure 1-3"],
+  pc: ["PC path", "The PC bus carries r15 to the address register, which drives the address pins. The incrementer bus brings the next address, 4 bytes on in ARM state or 2 in THUMB, back to r15 and to the address register, so fetching can continue while the ALU does other work.", "TRM Figure 1-3, 6.5"],
+  sel: ["Register select", "Turns the register numbers in an instruction into signals that connect the right registers to the buses. Drawn once here, but writing, reading to A and reading to B each have their own. The circuit view shows all three.", "Logical model, not published in the TRM"],
 };
 
 // What the selected part turns into in the circuit.
@@ -149,6 +166,8 @@ const COMPARE = {
   pc: "32 separate wires for each line, one per bit.",
   addr: "32 rows, one per bit.",
   incr: "32 rows, one per bit.",
+  about: "",
+  nospsr: "",
   sel: "three decoders, one each for writing, reading to A and reading to B.",
   bank: "seven wires, from the mode decoder to the columns.",
   copy: "24 wires, to save and restore 12 bits.",
@@ -164,7 +183,7 @@ const COMPARE = {
   xint: "not drawn, because it is outside the CPU.",
 };
 function compare(id) {
-  if (COMPARE[id]) return COMPARE[id];
+  if (id in COMPARE) return COMPARE[id];
   if (REGS.some((r) => r.id === id)) return "32 cells, one per bit.";
   if (id.startsWith("spsr_")) return "12 cells, one per bit in use.";
   if ("NZCVIFT".includes(id)) return "one cell.";
@@ -190,8 +209,10 @@ const arrow = (x, y, dir, s = 7) => ({ r: `M${x - s} ${y - s / 2}L${x} ${y}L${x 
 const wire = (g, d, cls) => el("path", { d, class: `w ${cls}` }, g);
 const fill = (g, d, cls) => el("path", { d, class: `f ${cls}` }, g);
 // A clickable part of the map. Its data-id is the entry it opens.
-function part(id, name, parent = layer) {
-  const g = el("g", { "data-id": id, tabindex: 0, role: "button", "aria-label": name }, parent);
+// `also` lists other parts that light it up when they are selected. Wires can be clicked, but
+// are left out of the tab order to keep it short: the header has a button for each main path.
+function part(id, name, { parent = layer, also = "", tab = 0 } = {}) {
+  const g = el("g", { "data-id": id, "data-also": also, tabindex: tab, role: "button", "aria-label": name }, parent);
   el("title", {}, g, name);                    // shown when hovering
   return g;
 }
