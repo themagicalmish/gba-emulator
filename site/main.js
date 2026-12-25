@@ -270,16 +270,18 @@ function saveHash() {
 
 // The text about the selected part, and the button that swaps the drawings.
 function describe() {
-  const { id, front } = state, reg = REGS.find((r) => r.id === id);
+  explain(byId("part"), state.id, state.front);
+  byId("swap").firstChild.textContent = state.front === "logic" ? "Show the circuit here" : "Show the logic here";
+}
+function explain(root, id, front) {
+  const [title, note, body, src] = root.querySelectorAll("h2, p"), reg = REGS.find((r) => r.id === id);
   const { info } = front === "logic" ? LOGIC : CIRCUIT;
   const [name, text, source] = reg ? [reg.id + (ALIAS[reg.n] || ""), ...(front === "logic" ? describeRegister : describeCell)(reg)] : info[id];
   const copies = reg ? REGS.filter((r) => r.n === reg.n).length - 1 : 0;
-  byId("name").textContent = name;
-  byId("text").textContent = /phase [12]/.test(text) ? `${text} ${PHASES}` : text;
-  byId("note").textContent = (compare(id) && `In the circuit: ${compare(id)}`) + (reg && front === "logic" ? " Bold: every way in and out." : "")
+  title.textContent = name;
+  body.textContent = /phase [12]/.test(text) ? `${text} ${PHASES}` : text;
+  note.textContent = (compare(id) && `In the circuit: ${compare(id)}`) + (reg && front === "logic" ? " Bold: every way in and out." : "")
     + (copies ? ` Purple: the ${copies > 1 ? `${copies} other r${reg.n}s` : `other r${reg.n}`}.` : "");
-  byId("swap").firstChild.textContent = front === "logic" ? "Show the circuit here" : "Show the logic here";
-  const src = byId("source");
   src.replaceChildren();
   for (const piece of source.split(/(TRM|GBATEK|ARM1 (?:die|bank|address bus)|ARM6 model|ARM cell slides|Furber slides?)/)) {
     const link = LINKS[piece === "Furber slide" ? "Furber slides" : piece];
@@ -289,6 +291,31 @@ function describe() {
     src.append(a);
   }
 }
+
+// Leave room for the longest text, so that the map does not move when another part is selected.
+// Where the page scrolls (see style.css), the map has a fixed height and this is not needed.
+const scrolls = matchMedia("(max-width: 700px), (max-height: 500px)");
+let measured;
+function reserveText() {
+  const now = scrolls.matches ? "scrolls" : innerWidth;
+  if (now === measured) return;
+  measured = now;
+  const tallest = (box, fills) => {
+    box.style.minHeight = "";
+    if (scrolls.matches) return;
+    const copy = box.cloneNode(true);
+    copy.removeAttribute("aria-live");
+    copy.style.cssText = `position: absolute; visibility: hidden; width: ${box.getBoundingClientRect().width}px`;
+    box.after(copy);
+    const most = Math.max(...fills.map((fill) => { fill(copy); return copy.getBoundingClientRect().height; }));
+    copy.remove();
+    box.style.minHeight = `${Math.ceil(most)}px`;
+  };
+  tallest(byId("mode-text"), MODES.map((m) => (copy) => { copy.textContent = m.text; }));
+  tallest(byId("part"), [["logic", LOGIC], ["circuit", CIRCUIT]].flatMap(([front, { info }]) =>
+    [...Object.keys(info), ...REGS.map((r) => r.id)].map((id) => (copy) => explain(copy, id, front))));
+}
+addEventListener("resize", reserveText);
 
 // The registers a program can name, and which physical one each is in this mode.
 const slots = [...range(0, 15), "CPSR", "SPSR"].map((what) => {
@@ -410,6 +437,7 @@ for (const [id, name] of [["st", "Storage"], ["alu", "ALU bus"], ["a", "A bus"],
   byId("paths").append(b);
 }
 for (const b of document.querySelectorAll("#views button")) b.addEventListener("click", () => setView(b.dataset.view));
+reserveText();
 fit();
 measureNames();
 home();
