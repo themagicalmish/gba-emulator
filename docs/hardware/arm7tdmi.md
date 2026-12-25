@@ -104,7 +104,16 @@ Note that the only modes that share r13 and r14 are user mode and system mode. T
 
 ### Saved Program Status Register
 
-<!-- TODO: what does it hold? Why do User and System not have one? -->
+The CPSR describes the current state of the CPU. Therefore, if an interrupt happens, when we return to a user space program, we must restore the CPSR to the state it was previously in. The interrupt may have changed some flags with its own instructions, and it will certainly have changed the mode bits.
+
+This necessitates registers to save what the current CPSR is before an interrupt starts. The CPU itself handles this by saving the CPSR when an interrupt starts to a "saved program status register" (SPSR) that belongs to that interrupt's mode. The CPSR is then re-populated with that value when the interrupt code runs a special return instruction.
+
+This is necessary for the same reason we need separate LR and SP registers for interrupts: those registers can be changed in ways that are unrecoverable if there is only one of them. However, note that rather than having a CPSR for different modes, we instead have an SPSR for the different modes. This is the case for two reasons:
+
+1. Conceptually, the CPSR is the current state of the CPU, so having multiple of these is confusing.
+2. The mode itself is stored in this register, so if there are multiple CPSRs, it becomes unclear what mode the CPU is currently in.
+
+All modes but user and system have an SPSR, as user and system are the only modes that exceptions cannot enter.
 
 ### Modes on the GBA
 
