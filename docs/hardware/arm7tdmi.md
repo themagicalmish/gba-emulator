@@ -172,7 +172,7 @@ On the GBA, the system code is [the BIOS](#the-gba-bios), and games use `SWI` to
 
 This is the CPU's mode for dealing with programs that access memory they shouldn't. On a computer, when a program tries to access memory, the CPU talks to the Memory Management Unit (MMU) to read/write. If a program tries to access memory it should not, the MMU triggers the abort signal. The CPU sees this and triggers an exception, jumping to code for a handler in the system code.
 
-This can never happen on the GBA since it has no MMU. Nothing ever refuses an access with an abort.
+This can never happen on the GBA since it has no MMU or other hardware that sends aborts. Nothing ever refuses an access with an abort.
 
 #### Undefined
 
