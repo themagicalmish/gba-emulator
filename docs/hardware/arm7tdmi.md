@@ -49,13 +49,13 @@ The CPSR describes the state of the CPU right now. Most of its bits are unused. 
 
 ## Modes
 
-A mode is a state the CPU can be in which determines two things: what programs can see, and what physical hardware names refer to. For example, depending on the mode, r13 refers to different hardware. Therefore, for the r0-r15 registers, there are actually more than 16 physical registers that these names can refer to depending on the mode.
+A mode is a state the CPU can be in which determines two things: what programs are allowed to do, and what physical hardware names refer to. For example, depending on the mode, r13 refers to different hardware. Therefore, for the r0-r15 registers, there are actually more than 16 physical registers that these names can refer to depending on the mode.
 
 The CPU is always in exactly one mode, which is set by the bottom 5 bits of the CPSR.
 
 ### Privilege
 
-Modes exist to protect the CPU from buggy or malicious programs taking over the machine. Therefore there are usually at least two modes: privileged and unprivileged. Privileged mode is usually given to the operating system, which has the ability to do anything. Unprivileged mode is usually for user space programs, which can only do specific things.
+One reason modes exist is to protect the CPU from buggy or malicious programs taking over the machine. Therefore there are usually at least two modes: privileged and unprivileged. Privileged mode is usually given to the operating system, which has the ability to do anything. Unprivileged mode is usually for user space programs, which can only do specific things.
 
 If unprivileged code needs to do something privileged, it will need to temporarily jump to some privileged code and let that handle it. This is referred to as a system call.
 
@@ -114,19 +114,6 @@ This is necessary for the same reason we need separate LR and SP registers for i
 2. The mode itself is stored in this register, so if there are multiple CPSRs, it becomes unclear what mode the CPU is currently in.
 
 All modes but User and System have an SPSR, as User and System are the only modes that exceptions cannot enter.
-
-### Exception Vectors
-
-| Address | Exception | Mode entered |
-| :--- | :--- | :--- |
-| `0x00` | Reset (power-on) | Supervisor |
-| `0x04` | Undefined instruction | Undefined |
-| `0x08` | `SWI` | Supervisor |
-| `0x0C` | Prefetch abort (fetching an instruction) | Abort |
-| `0x10` | Data abort (reading or writing data) | Abort |
-| `0x14` | Reserved | - |
-| `0x18` | IRQ | IRQ |
-| `0x1C` | FIQ | FIQ |
 
 ### Modes on the GBA
 
@@ -193,19 +180,49 @@ This mode is for dealing with unrecognised instructions. The CPU will blindly fe
 
 ## Exceptions
 
-<!-- TODO: what is an exception? What are the different kinds? -->
+An exception is an event, from hardware or from an instruction, that causes the CPU to save what it is currently doing to execute a handler.
+
+### Exception Vectors
+
+| Address | Exception | Mode entered |
+| :--- | :--- | :--- |
+| `0x00` | Reset (power-on) | Supervisor |
+| `0x04` | Undefined instruction | Undefined |
+| `0x08` | `SWI` | Supervisor |
+| `0x0C` | Prefetch abort (fetching an instruction) | Abort |
+| `0x10` | Data abort (reading or writing data) | Abort |
+| `0x14` | Reserved | - |
+| `0x18` | IRQ | IRQ |
+| `0x1C` | FIQ | FIQ |
 
 ### Entering an Exception
 
-<!-- TODO: what does the hardware do by itself when an IRQ arrives? -->
+If an exception is raised and the CPU immediately points the PC to new instructions, we may lose the state of the currently running program. Therefore, when entering an exception, the CPU does the following:
+
+1. Saves the CPSR to the new mode's SPSR, since step 3 changes it.
+2. Saves the return address to the new mode's LR so the CPU can find its way back.
+3. Updates the CPSR by changing the mode bits, setting ARM state and disabling IRQs.
+4. Sets the PC to the exception's [vector](#exception-vectors).
+
+r0-r12 are not saved.
 
 ### Handling an Exception
 
-<!-- TODO: what must the handler save before it does anything, and where? -->
+After the CPU has jumped to the handler, the handler must do the following things:
+
+1. Push r0-r12 to its own mode's stack if needed, i.e., if the handler is going to use them.
+2. Deal with the event.
+3. Pop any saved registers from the stack, restoring them to the registers.
+4. [Return](#returning-from-an-exception).
 
 ### Returning from an Exception
 
-<!-- TODO: what has to be put back, and how? -->
+To return, the handler runs one instruction that does both of the following at once, to ensure we continue in a clean state:
+
+- Sets the PC to the return address in the LR (minus 4 for an IRQ).
+- Sets the CPSR to the exception mode's SPSR.
+
+For an IRQ, this instruction is `SUBS PC, LR, #4`.
 
 ### Interrupts on the GBA
 
