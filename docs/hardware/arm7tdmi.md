@@ -137,7 +137,7 @@ An example:
 1. A program is running in System mode, and some hardware sends an IRQ.
 2. If the CPSR's I bit is 0, the CPU accepts it. Otherwise, the request waits.
 3. The CPU switches to IRQ mode and jumps to a fixed address in the BIOS.
-4. The BIOS saves a few registers, then calls the program's own handler.
+4. The BIOS saves r0-r3, r12 and LR, then calls the program's own handler.
 5. The handler deals with the event, and then the CPU goes back to exactly where the program was.
 
 On the GBA, the following hardware can trigger an IRQ:
@@ -224,9 +224,21 @@ To return, the handler runs one instruction that does both of the following at o
 
 For an IRQ, this instruction is `SUBS PC, LR, #4`.
 
+The CPSR and the PC must be restored in one instruction, otherwise the CPU will start executing new code potentially with an invalid CPSR. Conversely, if we updated the CPSR first, the mode would change, so r14 would no longer be the exception mode's LR and we would be unable to update the PC to where we need to go.
+
 ### Interrupts on the GBA
 
-<!-- TODO: what does the BIOS do before and after the game's handler? -->
+A game can set what interrupts it wants using the following hardware registers:
+
+| Register | Address | What it does |
+| :--- | :--- | :--- |
+| `IE` (interrupt enable) | `0x04000200` | Which kinds of interrupt the game wants, one bit each |
+| `IF` (interrupt flags) | `0x04000202` | Which kinds have happened and are waiting. Writing a 1 to a bit clears it |
+| `IME` (interrupt master enable) | `0x04000208` | Turns all interrupts on or off |
+
+Although games cannot trigger interrupts (hardware does), they can provide handlers for interrupts and place them in memory. Then, the BIOS's handler can jump to that handler. E.g., the vector for IRQs is in BIOS memory at `0x18`. The game stores its handler's address at `0x03007FFC`, and the BIOS code jumps to that address.
+
+The IRQ handler must also clear the `IF` bit before returning, otherwise the same interrupt will fire again as soon as we return to the game.
 
 ## The GBA BIOS
 
