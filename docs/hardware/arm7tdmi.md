@@ -242,12 +242,16 @@ The IRQ handler must also clear the `IF` bit before returning, otherwise the sam
 
 ## The GBA BIOS
 
-<!-- TODO: what is the BIOS, and where does it live? -->
+The Basic Input Output System (BIOS) is a program stored in the ROM inside the GBA which starts at memory address zero. Other programs cannot read its code, but they can use it by using the `SWI` instruction.
+
+When an interrupt arrives, the BIOS runs first because the IRQ vector at `0x18` is inside of it. It doesn't handle the interrupt itself. It's the middleman that saves state before jumping to the interrupt code in the game (see [Interrupts on the GBA](#interrupts-on-the-gba)).
 
 ### Starting Up
 
-<!-- TODO: what does it do between power-on and the game starting? -->
+When the GBA starts up, it runs the BIOS code at address zero. It sets up memory and stack pointers, shows the GBA logo, checks the cartridge, swaps to System mode and jumps to the game at `0x08000000`.
 
 ### BIOS Functions
 
-<!-- TODO: what does it offer games, and how do they call it? -->
+The BIOS also serves as a helper library, offering functions that other programs can call, such as division, waiting, copying etc. Some of these are things that the CPU has no instruction for, such as division. Having these as helper functions in the BIOS helps avoid each program re-implementing the same functions.
+
+To call one of these functions, a game puts the inputs in the relevant registers, then runs `SWI` with the function's number, and then reads the result from the relevant registers after the BIOS has jumped back to the game code.
